@@ -12,9 +12,14 @@
   
   /* Text Colors */
   --text-primary: #17231C;
-  --text-secondary: #66736A;
-  --text-muted: #8E9E94;
+  --text-secondary: #2F3F34;
+  --text-muted: #4D6253;
   --text-inverse: #FFFFFF;
+  
+  /* Text on Dark Backgrounds */
+  --text-on-dark: #F0F5F1;
+  --text-on-dark-secondary: #C8D8CC;
+  --text-on-dark-muted: #9EB5A4;
   
   /* Feedback & Accents */
   --warning: #F5A623;

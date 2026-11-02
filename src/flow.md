@@ -7,8 +7,15 @@ flowchart TD
     Home --> MenuChoice{"Pilih Metode Pemeriksaan"}
     MenuChoice -->|"Scan Barcode"| ScannerScreen["Halaman Barcode Scanner"]
     MenuChoice -->|"Foto Komposisi Langsung"| CaptureScreen["Halaman Upload / Foto Komposisi"]
+    MenuChoice -->|"Generator QR Produk"| GeneratorScreen["Halaman Generator QR Code & Barcode"]
     MenuChoice -->|"Pencarian Manual"| SearchInput["Ketik Nama atau Barcode Produk"]
     MenuChoice -->|"Akses Menu Bawah"| BottomNav["Menu Riwayat / Edukasi / Profil"]
+
+    %% Alur Generator QR Code
+    GeneratorScreen --> GeneratorAction[/"Pilih Produk / Mode Batch / Input Kustom"/]
+    GeneratorAction --> GenerateCode["Generate 2D QR Code & 1D Barcode EAN-13"]
+    GenerateCode --> DownloadPrint[/"Unduh PNG/SVG atau Cetak Lembar Uji A4"/]
+    DownloadPrint -->|"Diuji Kamera Scanner"| ScannerScreen
 
     %% Alur 2: Barcode Scanner
     ScannerScreen --> ScannerAction[/"Arahkan Kamera / Pilih Barcode Demo"/]
@@ -47,6 +54,7 @@ flowchart TD
     %% Alur 4: Detail Hasil & Edukasi BTP
     ProductDetail --> DetailInteraction{"Interaksi Pengguna"}
     DetailInteraction -->|"Klik Card BTP Tertentu"| BTPEducation["Halaman Edukasi Detail BTP"]
+    DetailInteraction -->|"Buat QR Code Produk"| GeneratorScreen
     DetailInteraction -->|"Klik Scan Produk Lain"| ScannerScreen
     DetailInteraction -->|"Selesai / Kembali ke Beranda"| Home
 
@@ -62,6 +70,7 @@ flowchart TD
     classDef warning fill:#FFF3E0,stroke:#F5A623,stroke-width:1.5px,color:#17231C;
 
     class Start,EndState startEnd;
-    class Onboarding,Home,ScannerScreen,CaptureScreen,SearchInput,BottomNav,ScannerAction,QueryDB,FetchProduct,SaveHistory1,ProductDetail,UploadAction,PreviewImage,OCRProcess,ParseText,MatchBTP,OCRResultView,SaveHistory2,BTPEducation process;
+    class Onboarding,Home,ScannerScreen,CaptureScreen,SearchInput,BottomNav,ScannerAction,QueryDB,FetchProduct,SaveHistory1,ProductDetail,UploadAction,PreviewImage,OCRProcess,ParseText,MatchBTP,OCRResultView,SaveHistory2,BTPEducation,GeneratorScreen,GenerateCode process;
     class MenuChoice,CheckBarcode,NotFoundChoice,VerifyText,DetailInteraction decision;
     class NotFound,EditPrompt warning;
+    class GeneratorAction,DownloadPrint startEnd;

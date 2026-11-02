@@ -32,8 +32,11 @@ erDiagram
         varchar brand
         varchar category
         varchar image_url
+        varchar net_weight
+        varchar serving_size
         text raw_ingredients
         varchar data_source
+        text verification_note
         timestamp updated_at
     }
 
@@ -41,6 +44,8 @@ erDiagram
         int id PK
         int product_id FK
         int additive_id FK
+        varchar status
+        text mapping_note
         varchar detected_via
     }
 

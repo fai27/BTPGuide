@@ -159,6 +159,160 @@ export function openConfirmModal({ title, message, confirmText = 'Ya, Lanjutkan'
   requestAnimationFrame(() => modalOverlay.classList.add('modal-active'));
 }
 
+export function openProductCatalogModal(navigateTo) {
+  let modalOverlay = document.getElementById('product-catalog-modal');
+  if (modalOverlay) modalOverlay.remove();
+
+  modalOverlay = document.createElement('div');
+  modalOverlay.id = 'product-catalog-modal';
+  modalOverlay.className = 'modal-overlay';
+
+  // Extract categories
+  const categoriesMap = new Map();
+  SAMPLE_PRODUCTS.forEach(p => {
+    categoriesMap.set(p.category, (categoriesMap.get(p.category) || 0) + 1);
+  });
+  const categoriesList = ['Semua', ...Array.from(categoriesMap.keys())];
+
+  let currentCategory = 'Semua';
+  let searchQuery = '';
+
+  modalOverlay.innerHTML = `
+    <div class="modal-catalog-card">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-header-icon">${getIcon('package', 22, '', '#176B45')}</span>
+          <div>
+            <h3 class="modal-title">Katalog Basis Data Produk</h3>
+            <p class="modal-subtitle">Total ${SAMPLE_PRODUCTS.length} sampel makanan & minuman (BTPGuide_Product_Data.xlsx)</p>
+          </div>
+        </div>
+        <button class="modal-close-btn" id="catalog-close-btn" aria-label="Tutup">
+          ${getIcon('x', 20)}
+        </button>
+      </div>
+
+      <div class="catalog-search-bar">
+        <div class="input-with-icon" style="width: 100%;">
+          <span class="input-icon">${getIcon('search', 18)}</span>
+          <input 
+            type="text" 
+            id="catalog-search-input" 
+            class="form-input" 
+            placeholder="Cari produk berdasarkan nama, produsen, atau barcode..."
+          />
+        </div>
+
+        <div class="catalog-category-filter" id="catalog-category-tabs">
+          ${categoriesList.map(cat => {
+            const count = cat === 'Semua' ? SAMPLE_PRODUCTS.length : (categoriesMap.get(cat) || 0);
+            return `
+              <button type="button" class="catalog-category-btn ${cat === 'Semua' ? 'active' : ''}" data-cat="${escapeHtml(cat)}">
+                ${escapeHtml(cat)} (${count})
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="catalog-body-grid" id="catalog-products-container">
+        <!-- Rendered dynamically -->
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(modalOverlay);
+
+  const container = modalOverlay.querySelector('#catalog-products-container');
+  const searchInput = modalOverlay.querySelector('#catalog-search-input');
+  const categoryTabs = modalOverlay.querySelector('#catalog-category-tabs');
+
+  function renderList() {
+    let filtered = SAMPLE_PRODUCTS;
+
+    if (currentCategory !== 'Semua') {
+      filtered = filtered.filter(p => p.category.toLowerCase() === currentCategory.toLowerCase());
+    }
+
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase().trim();
+      filtered = filtered.filter(p => 
+        p.name.toLowerCase().includes(q) ||
+        p.brand.toLowerCase().includes(q) ||
+        p.barcode.includes(q) ||
+        p.category.toLowerCase().includes(q)
+      );
+    }
+
+    if (filtered.length === 0) {
+      container.innerHTML = `
+        <div class="search-item-empty" style="grid-column: 1 / -1; padding: 40px 20px;">
+          <p class="text-secondary font-medium">Tidak ada produk yang cocok dengan pencarian.</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = filtered.map(p => `
+      <div class="catalog-product-item" data-product-id="${p.id}">
+        <img src="${p.image}" alt="${p.name}" class="catalog-product-img" loading="lazy" />
+        <div class="catalog-product-details">
+          <div>
+            <div class="catalog-product-name" title="${p.name}">${p.name}</div>
+            <div class="catalog-product-brand">${p.brand.split('(')[0].trim()}</div>
+          </div>
+          <div class="catalog-product-meta">
+            <span class="text-xs font-mono text-muted">${p.barcode}</span>
+            <span class="badge ${p.additives.length > 0 ? 'badge-primary' : 'badge-neutral'} text-xs">
+              ${p.additives.length} BTP
+            </span>
+          </div>
+        </div>
+      </div>
+    `).join('');
+
+    container.querySelectorAll('.catalog-product-item').forEach(item => {
+      item.addEventListener('click', () => {
+        const pid = item.dataset.productId;
+        closeModal();
+        if (navigateTo) navigateTo('product-detail', { productId: pid });
+      });
+    });
+  }
+
+  // Initial render
+  renderList();
+
+  // Search event
+  searchInput.addEventListener('input', (e) => {
+    searchQuery = e.target.value;
+    renderList();
+  });
+
+  // Category event
+  categoryTabs.querySelectorAll('.catalog-category-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      categoryTabs.querySelectorAll('.catalog-category-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentCategory = btn.dataset.cat;
+      renderList();
+    });
+  });
+
+  const closeModal = () => {
+    modalOverlay.classList.remove('modal-active');
+    setTimeout(() => modalOverlay.remove(), 250);
+  };
+
+  modalOverlay.querySelector('#catalog-close-btn').addEventListener('click', closeModal);
+  modalOverlay.addEventListener('click', (e) => {
+    if (e.target === modalOverlay) closeModal();
+  });
+
+  requestAnimationFrame(() => modalOverlay.classList.add('modal-active'));
+  setTimeout(() => searchInput?.focus(), 150);
+}
+
 function escapeHtml(text) {
   return text
     .replace(/&/g, '&amp;')

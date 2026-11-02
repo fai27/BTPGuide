@@ -11,20 +11,9 @@ export function renderScannerScreen(navigateTo) {
   const container = document.createElement('div');
   container.className = 'scanner-screen';
 
-  // Sampel barcode uji cepat untuk demonstrasi instan prototype
-  const demoChips = [
-    { name: 'Indomie Mi Goreng', code: '8998866200224' },
-    { name: 'Chitato Sapi', code: '8996001301017' },
-    { name: 'Teh Pucuk', code: '8993005321124' },
-    { name: 'Taro Net Seaweed', code: '8996001410146' },
-    { name: 'Oreo Vanilla', code: '8992761001011' },
-    { name: 'Beng-Beng', code: '8998838380121' },
-    { name: 'Pocari Sweat', code: '8991001001215' },
-    { name: 'Ultra Milk Cokelat', code: '8992753110226' },
-    { name: 'Coca-Cola Zero', code: '8992761110010' },
-    { name: 'Aqua Mineral', code: '8992775110013' },
-    { name: 'Uji: Belum Terdaftar', code: '8991234567890', isNotFoundTest: true }
-  ];
+  // Daftar kategori unik untuk filter demo panel
+  const categoriesSet = new Set(SAMPLE_PRODUCTS.map(p => p.category));
+  const categoryFilters = ['Semua', ...Array.from(categoriesSet)];
 
   container.innerHTML = `
     <!-- Scanner Header -->
@@ -54,7 +43,7 @@ export function renderScannerScreen(navigateTo) {
             <span style="font-size: 0.8rem; font-weight: 700; color: #2ECC71; margin-top: 10px;">
               Kamera Simulasi Aktif
             </span>
-            <p style="font-size: 0.72rem; color: #8E9E94; margin-top: 4px;">
+            <p style="font-size: 0.74rem; color: #C8D8CC; margin-top: 4px; font-weight: 500;">
               Arahkan barcode ke bingkai atau pilih barcode sampel uji cepat di sebelah.
             </p>
           </div>
@@ -87,89 +76,165 @@ export function renderScannerScreen(navigateTo) {
         </div>
       </div>
 
-      <!-- Demo Barcode Quick Testing Drawer / Panel -->
+      <!-- Demo Barcode Quick Testing Drawer / Panel (30 Produk Excel) -->
       <div class="scanner-demo-tray">
         <div class="demo-tray-header">
           <div>
             <span class="demo-tray-title">Panel Barcode Uji Cepat</span>
-            <p class="text-xs text-secondary mt-0.5" style="color: #8E9E94;">Klik salah satu kartu produk untuk menguji seketika:</p>
+            <p class="text-xs mt-0.5" style="color: #C8D8CC; font-weight: 500;">30 Sampel Produk dari BTPGuide_Product_Data.xlsx:</p>
           </div>
-          <span class="badge badge-primary text-xs">${demoChips.length} Sampel</span>
+          <span class="badge badge-primary text-xs" id="demo-chips-count">30+1 Sampel</span>
         </div>
-        <div class="demo-barcodes-scroll">
-          ${demoChips.map(chip => `
-            <button class="demo-barcode-chip ${chip.isNotFoundTest ? 'quick-chip-notfound' : ''}" data-code="${chip.code}">
-              <span>${chip.name}</span>
-              <span class="demo-barcode-code">${chip.code}</span>
+
+        <!-- Mini Search in Demo Tray -->
+        <div style="padding: 0 4px 8px 4px;">
+          <input 
+            type="text" 
+            id="scanner-demo-search-input" 
+            class="form-input" 
+            placeholder="Cari sampel barcode atau nama..." 
+            style="background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.12); color: #FFFFFF; font-size: 0.78rem; padding: 6px 10px;"
+          />
+        </div>
+
+        <!-- Category Filters in Demo Tray -->
+        <div class="scanner-demo-filter-row" id="scanner-demo-categories">
+          ${categoryFilters.map(cat => `
+            <button type="button" class="scanner-filter-chip ${cat === 'Semua' ? 'active' : ''}" data-cat="${escapeHtml(cat)}">
+              ${escapeHtml(cat)}
             </button>
           `).join('')}
+        </div>
+
+        <!-- Scrollable Barcodes -->
+        <div class="demo-barcodes-scroll" id="demo-barcodes-list">
+          <!-- Rendered dynamically -->
         </div>
       </div>
     </div>
   `;
 
-  // Barcode Processing Logic
+  // Concurrency & Race Condition Control States
+  let isProcessingScan = false;
+  let lastScannedBarcode = '';
+  let lastScannedTime = 0;
+  const SCAN_DEBOUNCE_MS = 2500;
+  let startCameraTimeoutId = null;
+
+  // Barcode Processing Logic dengan Mutex & Race Condition Guard
   async function handleDetectedBarcode(barcode) {
     if (!barcode) return;
     const cleanCode = barcode.toString().trim();
-    showToast(`Membaca barcode: ${cleanCode}`, 'info', 1500);
+    const now = Date.now();
 
-    // Hentikan kamera
-    BarcodeScannerService.stopCamera();
+    // 1. RACE CONDITION GUARD:
+    // Mencegah eksekusi ganda jika proses deteksi sebelumnya belum tuntas
+    if (isProcessingScan) {
+      console.warn('[Scan Mutex] Permintaan scan diabaikan: sedang memproses kode lain.');
+      return;
+    }
 
-    // Cari di basis data sampel
-    const product = getProductByBarcode(cleanCode);
+    // 2. DEBOUNCE GUARD:
+    // Mencegah looping pembacaan barcode yang sama berturut-turut dalam jeda 2.5 detik
+    if (cleanCode === lastScannedBarcode && (now - lastScannedTime) < SCAN_DEBOUNCE_MS) {
+      console.warn('[Scan Debounce] Barcode sama terdeteksi dalam jeda cooldown:', cleanCode);
+      return;
+    }
 
-    if (product) {
-      // Catat ke Supabase scan_logs (Riwayat Pindai & Analisis Tren)
-      await ScanLogService.logScan({
-        productId: product.id,
-        barcode: product.barcode,
-        productName: product.name,
-        method: 'barcode',
-        additivesCount: product.additives.length,
-        status: 'tersedia'
-      });
+    // Pasang lock seketika
+    isProcessingScan = true;
+    lastScannedBarcode = cleanCode;
+    lastScannedTime = now;
 
-      // Catat ke riwayat lokal
-      StorageService.addHistory({
-        productId: product.id,
-        barcode: product.barcode,
-        name: product.name,
-        brand: product.brand,
-        image: product.image,
-        method: 'barcode',
-        status: 'tersedia',
-        additivesCount: product.additives.length,
-        category: product.category
-      });
+    // Visual feedback seketika pada UI
+    const statusBadge = container.querySelector('#camera-status-badge');
+    if (statusBadge) {
+      statusBadge.textContent = 'Kode Terbaca! Memproses...';
+      statusBadge.className = 'badge badge-primary text-xs mt-1';
+    }
 
-      showToast(`Produk ditemukan: ${product.name}`, 'success', 2000);
-      navigateTo('product-detail', { productId: product.id });
-    } else {
-      // Catat fallback ke scan_logs
-      await ScanLogService.logScan({
-        productId: null,
-        barcode: cleanCode,
-        productName: `Produk Belum Terdaftar (${cleanCode})`,
-        method: 'barcode',
-        additivesCount: 0,
-        status: 'perlu-verifikasi'
-      });
+    // Hentikan animasi laser scanner
+    const laser = container.querySelector('.scanner-laser');
+    if (laser) laser.style.display = 'none';
 
-      StorageService.addHistory({
-        productId: null,
-        barcode: cleanCode,
-        name: `Produk Belum Terdaftar (${cleanCode})`,
-        brand: 'Tidak Dikenal',
-        image: null,
-        method: 'barcode',
-        status: 'perlu-verifikasi',
-        additivesCount: 0,
-        category: 'Belum Terdaftar'
-      });
+    showToast(`Membaca barcode: ${cleanCode}`, 'info', 1200);
 
-      navigateTo('not-found', { scannedBarcode: cleanCode });
+    try {
+      // 3. Matikan kamera secara tuntas sebelum navigasi berpindah
+      await BarcodeScannerService.stopCamera();
+
+      // Cari di basis data sampel produk
+      const product = getProductByBarcode(cleanCode);
+
+      if (product) {
+        // Catat ke Supabase scan_logs (non-blocking jika ada delay jaringan)
+        try {
+          await ScanLogService.logScan({
+            productId: product.id,
+            barcode: product.barcode,
+            productName: product.name,
+            method: 'barcode',
+            additivesCount: product.additives.length,
+            status: 'tersedia'
+          });
+        } catch (logErr) {
+          console.warn('Gagal mencatat log scan ke Supabase:', logErr);
+        }
+
+        // Catat ke riwayat lokal
+        try {
+          StorageService.addHistory({
+            productId: product.id,
+            barcode: product.barcode,
+            name: product.name,
+            brand: product.brand,
+            image: product.image,
+            method: 'barcode',
+            status: 'tersedia',
+            additivesCount: product.additives.length,
+            category: product.category
+          });
+        } catch (histErr) {
+          console.warn('Gagal mencatat ke riwayat lokal:', histErr);
+        }
+
+        showToast(`Produk ditemukan: ${product.name}`, 'success', 1800);
+        navigateTo('product-detail', { productId: product.id });
+      } else {
+        // Fallback untuk barcode tidak terdaftar
+        try {
+          await ScanLogService.logScan({
+            productId: null,
+            barcode: cleanCode,
+            productName: `Produk Belum Terdaftar (${cleanCode})`,
+            method: 'barcode',
+            additivesCount: 0,
+            status: 'perlu-verifikasi'
+          });
+        } catch (logErr) {}
+
+        try {
+          StorageService.addHistory({
+            productId: null,
+            barcode: cleanCode,
+            name: `Produk Belum Terdaftar (${cleanCode})`,
+            brand: 'Tidak Dikenal',
+            image: null,
+            method: 'barcode',
+            status: 'perlu-verifikasi',
+            additivesCount: 0,
+            category: 'Belum Terdaftar'
+          });
+        } catch (histErr) {}
+
+        navigateTo('not-found', { scannedBarcode: cleanCode });
+      }
+    } catch (err) {
+      console.error('Error saat memproses barcode:', err);
+      showToast('Gagal memproses kode barcode, silakan coba lagi.', 'error', 3000);
+      isProcessingScan = false;
+      BarcodeScannerService.unlockScan();
+      if (laser) laser.style.display = 'block';
     }
   }
 
@@ -177,7 +242,7 @@ export function renderScannerScreen(navigateTo) {
   const statusBadge = container.querySelector('#camera-status-badge');
   const simulatedView = container.querySelector('#camera-simulated-view');
 
-  setTimeout(() => {
+  startCameraTimeoutId = setTimeout(() => {
     BarcodeScannerService.startCamera(
       'html5-scanner-element',
       (decodedText) => handleDetectedBarcode(decodedText),
@@ -206,8 +271,9 @@ export function renderScannerScreen(navigateTo) {
   }, 100);
 
   // Event Listeners
-  container.querySelector('#scanner-back-btn').addEventListener('click', () => {
-    BarcodeScannerService.stopCamera();
+  container.querySelector('#scanner-back-btn').addEventListener('click', async () => {
+    if (startCameraTimeoutId) clearTimeout(startCameraTimeoutId);
+    await BarcodeScannerService.stopCamera();
     navigateTo('home');
   });
 
@@ -250,13 +316,81 @@ export function renderScannerScreen(navigateTo) {
     }
   });
 
-  // Quick Demo Barcode Chips Click
-  container.querySelectorAll('.demo-barcode-chip').forEach(chip => {
+  // Quick Demo Barcode Chips Rendering & Filter
+  const demoListContainer = container.querySelector('#demo-barcodes-list');
+  const demoCountBadge = container.querySelector('#demo-chips-count');
+  const demoSearchInput = container.querySelector('#scanner-demo-search-input');
+  const demoCategoriesContainer = container.querySelector('#scanner-demo-categories');
+
+  let activeDemoCat = 'Semua';
+  let demoSearchQuery = '';
+
+  function updateDemoChips() {
+    let filtered = SAMPLE_PRODUCTS;
+    if (activeDemoCat !== 'Semua') {
+      filtered = filtered.filter(p => p.category.toLowerCase() === activeDemoCat.toLowerCase());
+    }
+    if (demoSearchQuery) {
+      const q = demoSearchQuery.toLowerCase().trim();
+      filtered = filtered.filter(p => 
+        p.name.toLowerCase().includes(q) ||
+        p.brand.toLowerCase().includes(q) ||
+        p.barcode.includes(q) ||
+        p.category.toLowerCase().includes(q)
+      );
+    }
+
+    demoCountBadge.textContent = `${filtered.length} Sampel`;
+
+    let html = filtered.map(p => `
+      <button class="demo-barcode-chip" data-code="${p.barcode}" title="${p.name} - ${p.category}">
+        <span style="font-weight: 600;">${p.name.split(' ')[0]} ${p.name.split(' ')[1] || ''}</span>
+        <span class="demo-barcode-code">${p.barcode}</span>
+      </button>
+    `).join('');
+
+    // Always include the "Uji: Belum Terdaftar" test chip at the end
+    if (activeDemoCat === 'Semua' && !demoSearchQuery) {
+      html += `
+        <button class="demo-barcode-chip quick-chip-notfound" data-code="8991234567890" title="Simulasi produk belum terdaftar">
+          <span>Uji: Belum Terdaftar</span>
+          <span class="demo-barcode-code">8991234567890</span>
+        </button>
+      `;
+    }
+
+    demoListContainer.innerHTML = html;
+
+    demoListContainer.querySelectorAll('.demo-barcode-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const code = chip.dataset.code;
+        handleDetectedBarcode(code);
+      });
+    });
+  }
+
+  // Initial render
+  updateDemoChips();
+
+  // Search input event
+  demoSearchInput.addEventListener('input', (e) => {
+    demoSearchQuery = e.target.value;
+    updateDemoChips();
+  });
+
+  // Category filter events
+  demoCategoriesContainer.querySelectorAll('.scanner-filter-chip').forEach(chip => {
     chip.addEventListener('click', () => {
-      const code = chip.dataset.code;
-      handleDetectedBarcode(code);
+      demoCategoriesContainer.querySelectorAll('.scanner-filter-chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      activeDemoCat = chip.dataset.cat;
+      updateDemoChips();
     });
   });
 
   return container;
+}
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m]));
 }

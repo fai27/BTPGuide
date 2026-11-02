@@ -19,7 +19,7 @@ export const BTP_ADDITIVES = [
   {
     id: 'dinatrium-inosinat',
     name: 'Dinatrium 5\'-Inosinat (IMP)',
-    alternativeNames: ['Dinatrium Inosinat', 'Disodium Inosinate', 'IMP', 'Penguat Rasa Dinatrium Inosinat'],
+    alternativeNames: ['Dinatrium Inosinat', 'Disodium Inosinate', 'Dinatrium 5\'-Inosinat', 'Penguat Rasa Dinatrium Inosinat'],
     insOrECode: 'INS 631 / E631',
     categoryId: 'penguat-rasa',
     function: 'Penguat Rasa (Flavour Enhancer)',
@@ -28,12 +28,12 @@ export const BTP_ADDITIVES = [
     commonFoods: ['Bumbu mi instan', 'Saus tiram', 'Keripik kentang', 'Snack ekstrudat'],
     safetyContext: 'Dievaluasi aman oleh BPOM dan JECFA. Diperoleh melalui fermentasi mikroba alami (tapioka/gula) atau ekstrak daging/ikan.',
     referenceSource: 'Peraturan BPOM No. 11 Tahun 2019 & Codex STAN 192-1995.',
-    searchKeywords: ['inosinat', 'inosinate', 'dinatrium inosinat', 'disodium inosinate', 'ins 631']
+    searchKeywords: ['inosinat', 'inosinate', 'dinatrium inosinat', 'disodium inosinate', 'ins 631', 'e631', '(imp)', 'dinatrium 5\'-inosinat']
   },
   {
     id: 'dinatrium-guanilat',
     name: 'Dinatrium 5\'-Guanilat (GMP)',
-    alternativeNames: ['Dinatrium Guanilat', 'Disodium Guanylate', 'GMP', 'Penguat Rasa Dinatrium Guanilat'],
+    alternativeNames: ['Dinatrium Guanilat', 'Disodium Guanylate', 'Dinatrium 5\'-Guanilat', 'Penguat Rasa Dinatrium Guanilat'],
     insOrECode: 'INS 627 / E627',
     categoryId: 'penguat-rasa',
     function: 'Penguat Rasa (Flavour Enhancer)',
@@ -42,7 +42,7 @@ export const BTP_ADDITIVES = [
     commonFoods: ['Mi instan kaldu ayam/sapi', 'Sup krim kemasan', 'Keripik gurih'],
     safetyContext: 'Aman dikonsumsi dalam batas wajar sesuai Cara Produksi Pangan Olahan yang Baik (CPPOB). Penderita asam urat berat disarankan membatasi asupan purin.',
     referenceSource: 'Peraturan BPOM No. 11 Tahun 2019 & EFSA Journal 2017.',
-    searchKeywords: ['guanilat', 'guanylate', 'dinatrium guanilat', 'disodium guanylate', 'ins 627']
+    searchKeywords: ['guanilat', 'guanylate', 'dinatrium guanilat', 'disodium guanylate', 'ins 627', 'e627', '(gmp)', 'dinatrium 5\'-guanilat']
   },
   {
     id: 'asam-sitrat',

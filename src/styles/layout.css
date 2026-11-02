@@ -50,7 +50,7 @@
 
 @media (max-width: 767px) {
   .main-content {
-    padding-bottom: calc(var(--bottom-nav-height) + 24px);
+    padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 28px);
   }
 }
 
@@ -114,7 +114,7 @@
 .brand-slogan {
   font-size: 0.75rem;
   color: var(--text-secondary);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 /* Desktop Navigation Links */
@@ -210,13 +210,13 @@
     bottom: 0;
     left: 0;
     right: 0;
-    height: var(--bottom-nav-height);
+    height: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
     background-color: var(--surface);
     border-top: 1px solid var(--border);
     display: flex;
     align-items: center;
     justify-content: space-around;
-    padding: 0 6px;
+    padding: 0 6px env(safe-area-inset-bottom, 0px) 6px;
     z-index: 100;
     box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.05);
   }
@@ -303,9 +303,10 @@
 }
 
 .footer-col-brand p {
-  color: #8E9E94;
+  color: var(--text-on-dark-secondary, #C8D8CC);
   font-size: 0.88rem;
-  line-height: 1.5;
+  line-height: 1.55;
+  font-weight: 450;
   max-width: 380px;
 }
 
@@ -326,8 +327,9 @@
 .footer-link-btn {
   background: none;
   border: none;
-  color: #8E9E94;
+  color: var(--text-on-dark-secondary, #C8D8CC);
   font-size: 0.85rem;
+  font-weight: 500;
   cursor: pointer;
   padding: 0;
   text-align: left;
@@ -339,15 +341,16 @@
 }
 
 .footer-bottom-row {
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
   padding-top: 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  font-size: 0.78rem;
-  color: #66736A;
+  font-size: 0.80rem;
+  color: var(--text-on-dark-muted, #9EB5A4);
+  font-weight: 500;
 }
 
 @media (min-width: 768px) {

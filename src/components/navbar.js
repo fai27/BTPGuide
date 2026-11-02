@@ -9,6 +9,7 @@ export function createDesktopNavbar(currentScreen, navigateTo) {
     { id: 'home', label: 'Beranda', icon: 'home' },
     { id: 'scanner', label: 'Scan Barcode', icon: 'barcode' },
     { id: 'composition', label: 'Foto Komposisi', icon: 'camera' },
+    { id: 'generator', label: 'Generator QR', icon: 'qr-code' },
     { id: 'education', label: 'Ensiklopedia BTP', icon: 'book-open' },
     { id: 'history', label: 'Riwayat', icon: 'history' },
     { id: 'profile', label: 'Profil', icon: 'user' }
@@ -149,6 +150,7 @@ export function createWebFooter(navigateTo) {
             <li><button class="footer-link-btn" data-target="home">Beranda Platform</button></li>
             <li><button class="footer-link-btn" data-target="scanner">Pemindai Barcode (EAN-13)</button></li>
             <li><button class="footer-link-btn" data-target="composition">Foto & OCR Komposisi</button></li>
+            <li><button class="footer-link-btn" data-target="generator">Generator QR & Barcode Uji Coba</button></li>
             <li><button class="footer-link-btn" data-target="education">Ensiklopedia & Kamus BTP</button></li>
             <li><button class="footer-link-btn" data-target="history">Riwayat Pemindaian</button></li>
           </ul>

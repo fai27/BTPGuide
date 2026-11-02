@@ -70,8 +70,8 @@ export function openBtpDetailModal(btp, onNavigateFull = null) {
         ${(btp.common_foods || btp.commonFoods) ? `
           <div class="mb-4">
             <h4 class="text-xs font-bold text-secondary uppercase mb-1.5" style="letter-spacing: 0.04em;">Contoh Produk Pangan:</h4>
-            <div class="flex flex-wrap gap-1">
-              ${(btp.common_foods || btp.commonFoods).map(f => `<span class="badge badge-neutral text-xs">${f}</span>`).join('')}
+            <div class="additive-food-tags-row">
+              ${(btp.common_foods || btp.commonFoods).map(f => `<span class="additive-food-tag">${f}</span>`).join('')}
             </div>
           </div>
         ` : ''}
@@ -83,11 +83,11 @@ export function openBtpDetailModal(btp, onNavigateFull = null) {
       </div>
 
       <!-- Modal Footer -->
-      <div class="modal-header" style="border-top: 1px solid var(--border-light); border-bottom: none; justify-content: flex-end; gap: 8px;">
-        <button type="button" class="btn btn-secondary btn-sm" id="btp-modal-dismiss-btn">Tutup</button>
+      <div class="modal-footer flex gap-2" style="border-top: 1px solid var(--border-light); padding: 12px 16px; justify-content: flex-end;">
+        <button type="button" class="btn btn-secondary btn-sm flex-1 sm:flex-initial" id="btp-modal-dismiss-btn">Tutup</button>
         ${onNavigateFull ? `
-          <button type="button" class="btn btn-primary btn-sm" id="btp-modal-full-btn">
-            ${getIcon('book-open', 16)} Buka Halaman Lengkap
+          <button type="button" class="btn btn-primary btn-sm flex-1 sm:flex-initial" id="btp-modal-full-btn">
+            ${getIcon('book-open', 16)} <span>Buka Lengkap</span>
           </button>
         ` : ''}
       </div>

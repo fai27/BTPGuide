@@ -19,8 +19,13 @@ Sistem mengelola tiga entitas utama dengan relasi *Many-to-Many* antara **Produk
    - `name` (VARCHAR): Nama produk kemasan.
    - `manufacturer` / `brand` (VARCHAR): Nama produsen / merek.
    - `category` (VARCHAR): Kategori pangan (minuman, mi instan, snack, dll).
+   - `net_weight` (VARCHAR): Berat bersih produk (misal: 85 g).
+   - `serving_size` (VARCHAR): Takaran saji produk (misal: 1 bungkus).
    - `image_url` (TEXT): Foto produk.
    - `ingredients_raw` (TEXT): Teks mentah daftar komposisi.
+   - `verification_note` (TEXT): Catatan transparansi & status verifikasi dataset kemasan aktual.
+   - `data_source` (VARCHAR): Sumber label kemasan / BPOM.
+   - `updated_at` (TIMESTAMP): Waktu pembaruan data produk.
 
 2. **BTP (`btp`)**:
    - `id` (VARCHAR / PK): Kode unik / slug BTP.
@@ -48,6 +53,18 @@ Sistem mengelola tiga entitas utama dengan relasi *Many-to-Many* antara **Produk
    - `product_id` (FK -> `products.id`)
    - `btp_id` (FK -> `btp.id`)
    - `status` (VARCHAR): `terdeteksi` | `perlu-verifikasi`
+   - `mapping_note` (TEXT): Catatan relasi mapping terhadap komposisi kemasan.
+
+### 📊 Dataset Resmi (`docs/data/BTPGuide_Product_Data.xlsx`)
+Dataset awal prototipe disusun dalam file spreadsheet Excel dengan 3 sheet terstruktur:
+1. **Product Data**: Memuat 30 produk makanan & minuman populer Indonesia lengkap dengan nomor barcode EAN-13, produsen, kategori, berat bersih, takaran saji, teks komposisi, dan catatan verifikasi kemasan.
+2. **Product-BTP Mapping**: Memuat 103 baris pemetaan relasi produk ke BTP sesuai Peraturan BPOM No. 11/2019.
+3. **Petunjuk**: Dokumentasi sumber data, batasan prototipe UTS, dan panduan validasi kemasan aktual.
+
+Sinkronisasi otomatis dari Excel ke kode dapat dijalankan kapan saja dengan perintah:
+```bash
+npm run sync:data
+```
 
 ---
 

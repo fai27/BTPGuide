@@ -2,6 +2,7 @@
 import { getIcon } from '../components/icons.js';
 import { DEMO_COMPOSITION_PRESETS } from '../data/demoScans.js';
 import { showToast } from '../components/toast.js';
+import { loadTesseractLibrary } from '../services/ocrService.js';
 
 export function renderCompositionScreen(navigateTo, data = {}) {
   const container = document.createElement('div');
@@ -145,8 +146,135 @@ export function renderCompositionScreen(navigateTo, data = {}) {
     previewView.style.display = 'none';
   }
 
+  let activeStream = null;
+  let currentFacingMode = 'environment';
+
+  // Live in-app camera modal
+  async function openLiveCameraModal() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      cameraInput.click();
+      return;
+    }
+
+    const modal = document.createElement('div');
+    modal.id = 'live-camera-modal';
+    modal.className = 'modal-overlay modal-active';
+    modal.style.zIndex = '9999';
+
+    modal.innerHTML = `
+      <div class="camera-modal-content" style="position: relative; width: 95%; max-width: 520px; background: #000; border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 16px 40px rgba(0,0,0,0.6); animation: modalSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);">
+        <!-- Top Header -->
+        <div style="position: absolute; top: 0; left: 0; right: 0; z-index: 10; padding: 16px 18px; display: flex; align-items: center; justify-content: space-between; background: linear-gradient(180deg, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0) 100%);">
+          <div style="display: flex; align-items: center; gap: 8px; color: #FFFFFF;">
+            ${getIcon('camera', 20, '', '#2ECC71')}
+            <span style="font-weight: 700; font-size: 0.95rem;">Foto Komposisi Produk</span>
+          </div>
+          <button type="button" id="camera-modal-close-btn" style="background: rgba(255,255,255,0.2); border: none; color: #fff; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px);">
+            ${getIcon('x', 20)}
+          </button>
+        </div>
+
+        <!-- Video Viewport -->
+        <div style="position: relative; width: 100%; height: 60vh; min-height: 380px; max-height: 520px; background: #000; display: flex; align-items: center; justify-content: center; overflow: hidden;">
+          <video id="live-camera-video" autoplay playsinline muted style="width: 100%; height: 100%; object-fit: cover;"></video>
+          
+          <!-- Guide Box (Reticle) -->
+          <div style="position: absolute; width: 85%; height: 65%; border: 2.5px dashed rgba(46, 204, 113, 0.9); border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.38); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 14px;">
+            <span style="color: #FFFFFF; font-size: 0.76rem; background: rgba(0,0,0,0.7); padding: 5px 12px; border-radius: 999px; font-weight: 600; letter-spacing: 0.02em;">
+              Arahkan ke teks 'KOMPOSISI' kemasan
+            </span>
+          </div>
+        </div>
+
+        <!-- Bottom Controls -->
+        <div style="padding: 20px 24px; background: #131714; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid rgba(255,255,255,0.08);">
+          <button type="button" id="camera-modal-switch-btn" style="background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); color: #fff; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center;" title="Ganti Kamera">
+            ${getIcon('refresh-cw', 18)}
+          </button>
+
+          <button type="button" id="camera-modal-shutter-btn" style="width: 72px; height: 72px; border-radius: 50%; background: #FFFFFF; border: 4px solid var(--primary); display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 18px rgba(23, 107, 69, 0.5); user-select: none;" title="Jepret Foto">
+            <div style="width: 54px; height: 54px; border-radius: 50%; background: var(--primary);"></div>
+          </button>
+
+          <button type="button" id="camera-modal-gallery-btn" style="background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); color: #fff; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center;" title="Pilih dari Galeri">
+            ${getIcon('upload', 18)}
+          </button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    const videoEl = modal.querySelector('#live-camera-video');
+
+    const startStream = async (facingMode) => {
+      if (activeStream) {
+        activeStream.getTracks().forEach(t => t.stop());
+        activeStream = null;
+      }
+      try {
+        activeStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: facingMode },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
+          },
+          audio: false
+        });
+        videoEl.srcObject = activeStream;
+        await videoEl.play();
+      } catch (err) {
+        console.warn('getUserMedia error, fallback to file picker:', err);
+        closeCameraModal();
+        cameraInput.click();
+      }
+    };
+
+    const closeCameraModal = () => {
+      if (activeStream) {
+        activeStream.getTracks().forEach(t => t.stop());
+        activeStream = null;
+      }
+      modal.remove();
+    };
+
+    modal.querySelector('#camera-modal-close-btn').addEventListener('click', closeCameraModal);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeCameraModal();
+    });
+
+    modal.querySelector('#camera-modal-gallery-btn').addEventListener('click', () => {
+      closeCameraModal();
+      galleryInput.click();
+    });
+
+    modal.querySelector('#camera-modal-switch-btn').addEventListener('click', () => {
+      currentFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
+      startStream(currentFacingMode);
+    });
+
+    modal.querySelector('#camera-modal-shutter-btn').addEventListener('click', () => {
+      if (!videoEl || !videoEl.videoWidth) return;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = videoEl.videoWidth;
+      canvas.height = videoEl.videoHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+
+      const capturedDataUrl = canvas.toDataURL('image/jpeg', 0.95);
+      closeCameraModal();
+      showPreview(capturedDataUrl, null);
+      showToast('Foto kemasan berhasil diambil!', 'success', 2200);
+
+      loadTesseractLibrary().catch(() => {});
+    });
+
+    await startStream(currentFacingMode);
+  }
+
   // Camera & Gallery triggers
-  container.querySelector('#btn-open-camera').addEventListener('click', () => cameraInput.click());
+  container.querySelector('#btn-open-camera').addEventListener('click', () => openLiveCameraModal());
   container.querySelector('#btn-open-gallery').addEventListener('click', () => galleryInput.click());
 
   const handleFileChosen = (file) => {
@@ -155,6 +283,8 @@ export function renderCompositionScreen(navigateTo, data = {}) {
     reader.onload = (e) => {
       showPreview(e.target.result, null);
       showToast('Foto label berhasil dimuat', 'success', 2000);
+      // Pre-load library Tesseract di latar belakang agar saat tombol analisis ditekan, prosesnya instan
+      loadTesseractLibrary().catch(err => console.debug('Preload Tesseract notice:', err));
     };
     reader.readAsDataURL(file);
   };
@@ -194,23 +324,20 @@ export function renderCompositionScreen(navigateTo, data = {}) {
 
   // Proceed to OCR Analysis
   container.querySelector('#btn-proceed-analysis').addEventListener('click', () => {
-    let ocrText = '';
-    if (selectedPreset) {
-      ocrText = selectedPreset.rawOcrText;
-    } else {
-      // Default sample composition text when user uploads custom image
-      ocrText = 'KOMPOSISI: Gula, garam, tepung terigu, minyak nabati (mengandung antioksidan TBHQ), pengatur keasaman asam sitrat, penguat rasa mononatrium glutamat, dinatrium inosinat, perisa identik alami, pewarna karamel kelas IV.';
-    }
-
     navigateTo('ocr-analysis', {
       image: selectedImage,
       preset: selectedPreset,
-      rawOcrText: ocrText
+      rawOcrText: selectedPreset ? selectedPreset.rawOcrText : null,
+      isCustomPhoto: !selectedPreset
     });
   });
 
   // Back button
   container.querySelector('#comp-back-btn').addEventListener('click', () => {
+    if (activeStream) {
+      activeStream.getTracks().forEach(t => t.stop());
+      activeStream = null;
+    }
     navigateTo('home');
   });
 

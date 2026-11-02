@@ -21,6 +21,10 @@ export function renderProductDetailScreen(navigateTo, data = {}) {
   let categoryName = '';
   let productImage = '';
   let rawIngredients = '';
+  let netWeight = '';
+  let servingSize = '';
+  let lastUpdated = '';
+  let verificationNote = '';
 
   if (data.isFromOcr) {
     isFromOcr = true;
@@ -31,12 +35,14 @@ export function renderProductDetailScreen(navigateTo, data = {}) {
     categoryName = 'Hasil Analisis Foto';
     productImage = data.image || 'https://images.unsplash.com/photo-1566478989037-eec170784d0b?auto=format&fit=crop&w=600&q=80';
     rawIngredients = data.customCompositionText || '';
+    verificationNote = 'Hasil deteksi kata BTP dari foto komposisi label. Perlu konfirmasi visual pengguna.';
 
     // Ambil BTP dari hasil analisis OCR
     if (data.analysis && data.analysis.detectedAdditives) {
       additivesList = data.analysis.detectedAdditives.map(a => ({
         ...a,
-        status: a.status || 'terdeteksi'
+        status: a.status || 'terdeteksi',
+        note: 'Terdeteksi melalui ekstraksi teks OCR pada kemasan'
       }));
     }
   } else {
@@ -56,11 +62,15 @@ export function renderProductDetailScreen(navigateTo, data = {}) {
     productImage = product.image;
     sourceLabel = product.source || 'Database sampel terverifikasi';
     rawIngredients = product.ingredients;
+    netWeight = product.netWeight || '';
+    servingSize = product.servingSize || '';
+    lastUpdated = product.lastUpdated || '';
+    verificationNote = product.verificationNote || '';
 
     // Load full additive data objects
     additivesList = product.additives.map(item => {
       const full = getAdditiveById(item.id);
-      return full ? { ...full, status: item.status || 'terdeteksi' } : null;
+      return full ? { ...full, status: item.status || 'terdeteksi', note: item.note || 'Mapping pada source code; verifikasi terhadap komposisi kemasan aktual.' } : null;
     }).filter(Boolean);
   }
 
@@ -96,9 +106,19 @@ export function renderProductDetailScreen(navigateTo, data = {}) {
             <p class="text-xs text-secondary font-medium">${brandName}</p>
 
             <div class="product-meta-row">
-              <span>Barcode: <strong class="font-mono text-primary">${barcodeNum}</strong></span>
-              <span>Kategori: <strong>${categoryName}</strong></span>
+              <span class="product-meta-badge">Barcode: <strong class="font-mono text-primary">${barcodeNum}</strong></span>
+              <span class="product-meta-badge">Kategori: <strong>${categoryName}</strong></span>
+              ${netWeight ? `<span class="product-meta-badge">Berat: <strong>${netWeight}</strong></span>` : ''}
+              ${servingSize ? `<span class="product-meta-badge">Takaran Saji: <strong>${servingSize}</strong></span>` : ''}
+              ${lastUpdated ? `<span class="product-meta-badge">Pembaruan: <strong>${lastUpdated}</strong></span>` : ''}
             </div>
+
+            ${verificationNote ? `
+              <div class="verification-notice-pill">
+                <span style="flex-shrink: 0; margin-top: 1px;">${getIcon('alert-triangle', 14, '', '#B7950B')}</span>
+                <span><strong>Catatan Verifikasi Data:</strong> ${escapeHtml(verificationNote)}</span>
+              </div>
+            ` : ''}
           </div>
         </div>
 
@@ -106,6 +126,9 @@ export function renderProductDetailScreen(navigateTo, data = {}) {
         <div class="card p-4 flex flex-col gap-2">
           <button class="btn btn-primary btn-block" id="detail-scan-other-btn">
             ${getIcon('barcode', 18)} Scan Produk Lain
+          </button>
+          <button class="btn btn-secondary btn-block" id="detail-generate-qr-btn">
+            ${getIcon('qr-code', 18)} Buat QR Code Produk Ini
           </button>
           <button class="btn btn-secondary btn-block" id="detail-bookmark-btn-desktop">
             ${getIcon('bookmark', 18)} Simpan ke Riwayat
@@ -127,9 +150,9 @@ export function renderProductDetailScreen(navigateTo, data = {}) {
             </span>
           </div>
           <p class="text-xs text-secondary leading-relaxed">
-            ${additivesList.length > 0 
-              ? `Ditemukan ${additivesList.length} bahan yang tergolong Bahan Tambahan Pangan (BTP) resmi menurut regulasi keamanan pangan.` 
-              : `Tidak terdeteksi BTP kimia sintetik pada komposisi produk ini.`}
+            ${additivesList.length > 0
+      ? `Ditemukan ${additivesList.length} bahan yang tergolong Bahan Tambahan Pangan (BTP) resmi menurut regulasi keamanan pangan.`
+      : `Tidak terdeteksi BTP kimia sintetik pada komposisi produk ini.`}
           </p>
 
           ${rawIngredients ? `
@@ -184,41 +207,61 @@ export function renderProductDetailScreen(navigateTo, data = {}) {
                 <div class="additive-card-body">
                   <div class="additive-field-block">
                     <div class="additive-field-label">Fungsi Teknologi Pangan:</div>
-                    <p class="text-sm font-semibold text-primary">${item.function}</p>
+                    <div class="additive-function-badge">
+                      ${getIcon('check-circle', 14, '', '#176B45')}
+                      <span>${item.function}</span>
+                    </div>
                   </div>
 
                   <div class="additive-field-block">
-                    <div class="additive-field-label">Penjelasan Sederhana untuk Awam:</div>
-                    <p class="text-sm text-secondary">${item.explanation}</p>
+                    <div class="additive-field-label">Penjelasan untuk Konsumen:</div>
+                    <p class="additive-field-desc">${item.explanation}</p>
                   </div>
 
                   <div class="additive-field-block">
-                    <div class="additive-field-label">Mengapa Digunakan Industri:</div>
-                    <p class="text-sm text-secondary">${item.whyUsed}</p>
+                    <div class="additive-field-label">Alasan Penggunaan di Industri:</div>
+                    <p class="additive-field-desc">${item.whyUsed}</p>
                   </div>
 
                   <div class="additive-field-block">
                     <div class="additive-field-label">Evaluasi Keamanan (ADI & Batas BPOM):</div>
-                    <p class="text-sm text-secondary">${item.safetyContext}</p>
-                  </div>
-
-                  <div class="additive-field-block">
-                    <div class="additive-field-label">Contoh Penggunaan Lain:</div>
-                    <div class="flex flex-wrap gap-1 mt-1">
-                      ${(item.commonFoods || []).map(f => `<span class="badge badge-neutral text-xs">${f}</span>`).join('')}
+                    <div class="additive-safety-box">
+                      <span class="additive-safety-icon">${getIcon('shield-check', 16, '', '#176B45')}</span>
+                      <p class="additive-safety-text">${item.safetyContext}</p>
                     </div>
                   </div>
 
-                  <div class="additive-actions-footer">
-                    <span class="text-xs text-muted" style="max-width: 50%;">
-                      Sumber: ${item.referenceSource || 'Peraturan BPOM No. 11/2019'}
-                    </span>
-                    <div class="flex items-center gap-2">
+                  ${(item.commonFoods && item.commonFoods.length > 0) ? `
+                    <div class="additive-field-block">
+                      <div class="additive-field-label">Contoh Kategori Pangan Lain:</div>
+                      <div class="additive-food-tags-row">
+                        ${item.commonFoods.map(f => `<span class="additive-food-tag">${escapeHtml(f)}</span>`).join('')}
+                      </div>
+                    </div>
+                  ` : ''}
+
+                  ${item.note ? `
+                    <div class="additive-field-block">
+                      <div class="additive-field-label">Status Pemetaan Data:</div>
+                      <div class="additive-mapping-note">
+                        <span class="additive-mapping-icon">${getIcon('info', 14, '', '#176B45')}</span>
+                        <div class="additive-mapping-text">${escapeHtml(item.note)}</div>
+                      </div>
+                    </div>
+                  ` : ''}
+
+                  <div class="additive-card-footer-box">
+                    <div class="additive-source-row">
+                      <span class="additive-source-label">Sumber Regulasi:</span>
+                      <span class="additive-source-text">${escapeHtml(item.referenceSource || 'Peraturan BPOM RI No. 11 Tahun 2019')}</span>
+                    </div>
+
+                    <div class="additive-btn-actions-grid">
                       <button type="button" class="btn btn-sm btn-outline open-btp-modal-btn" data-additive-id="${item.id}">
-                        ${getIcon('eye', 14)} Pop-up Detail
+                        ${getIcon('eye', 14)} <span>Pop-up Detail</span>
                       </button>
                       <button type="button" class="btn btn-sm btn-secondary open-additive-full-btn" data-additive-id="${item.id}">
-                        ${getIcon('book-open', 14)} Halaman BTP
+                        ${getIcon('book-open', 14)} <span>Halaman BTP</span>
                       </button>
                     </div>
                   </div>
@@ -306,6 +349,11 @@ export function renderProductDetailScreen(navigateTo, data = {}) {
   // Scan Other Product
   container.querySelector('#detail-scan-other-btn').addEventListener('click', () => {
     navigateTo('scanner');
+  });
+
+  // Generate QR Code for this product
+  container.querySelector('#detail-generate-qr-btn')?.addEventListener('click', () => {
+    navigateTo('generator', { productId: product ? product.id : 'indomie-mi-goreng' });
   });
 
   // View All Education

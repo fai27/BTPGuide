@@ -102,9 +102,9 @@ export function renderAdditiveDetailScreen(navigateTo, data = {}) {
           <span class="text-muted">${getIcon('chevron-up', 18)}</span>
         </div>
         <div class="additive-card-body" style="display: block;">
-          <div class="flex flex-wrap gap-2">
+          <div class="additive-food-tags-row">
             ${(additive.commonFoods || []).map(food => `
-              <span class="badge badge-primary text-xs font-semibold">${food}</span>
+              <span class="additive-food-tag">${food}</span>
             `).join('')}
           </div>
         </div>

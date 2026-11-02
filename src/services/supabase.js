@@ -62,7 +62,7 @@ function getInitialAdditives() {
   }));
 }
 
-// 3. Skema Tabel PRODUCTS
+// 3. Skema Tabel PRODUCTS (Diselaraskan dengan BTPGuide_Product_Data.xlsx)
 function getInitialProducts() {
   return SAMPLE_PRODUCTS.map((p, idx) => ({
     id: p.id,
@@ -72,17 +72,26 @@ function getInitialProducts() {
     brand: p.brand,
     manufacturer: p.brand,
     category: p.category,
+    net_weight: p.netWeight,
+    netWeight: p.netWeight,
+    serving_size: p.servingSize,
+    servingSize: p.servingSize,
     image_url: p.image,
+    image: p.image,
     raw_ingredients: p.ingredients,
     ingredients_text: p.ingredients,
+    ingredients: p.ingredients,
     data_source: p.source,
     source: p.source,
+    verification_note: p.verificationNote,
+    verificationNote: p.verificationNote,
     updated_at: p.lastUpdated || '2024-10-15T00:00:00Z',
+    lastUpdated: p.lastUpdated || '2024-10-15T00:00:00Z',
     created_at: '2024-10-15T00:00:00Z'
   }));
 }
 
-// 4. Skema Tabel PRODUCT_ADDITIVES (Junction Many-to-Many)
+// 4. Skema Tabel PRODUCT_ADDITIVES (Junction Many-to-Many dari Sheet Product-BTP Mapping)
 function getInitialProductAdditives() {
   const relations = [];
   let relId = 1;
@@ -95,6 +104,8 @@ function getInitialProductAdditives() {
         btp_id: a.id,
         detected_via: a.status || 'label_komposisi',
         status: a.status || 'terdeteksi',
+        mapping_note: a.note || 'Mapping pada source code; verifikasi terhadap komposisi kemasan aktual.',
+        note: a.note || 'Mapping pada source code; verifikasi terhadap komposisi kemasan aktual.',
         created_at: '2024-10-15T00:00:00Z'
       });
     });

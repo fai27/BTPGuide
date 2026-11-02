@@ -32,14 +32,18 @@ export const ProductService = {
 
     const btpList = (relations || []).map(rel => {
       const btpInfo = allBTP.find(b => b.id === rel.btp_id);
-      return btpInfo ? { ...btpInfo, status: rel.status } : null;
+      return btpInfo ? { ...btpInfo, status: rel.status, note: rel.mapping_note || rel.note } : null;
     }).filter(Boolean);
 
     return {
       ...product,
-      brand: product.manufacturer, // Aliasing produsen ke brand untuk kompatibilitas UI
-      ingredients: product.ingredients_text,
-      image: product.image_url,
+      brand: product.manufacturer || product.brand,
+      ingredients: product.ingredients_text || product.raw_ingredients || product.ingredients,
+      image: product.image_url || product.image,
+      netWeight: product.net_weight || product.netWeight,
+      servingSize: product.serving_size || product.servingSize,
+      verificationNote: product.verification_note || product.verificationNote,
+      lastUpdated: product.lastUpdated || product.updated_at,
       additives: btpList
     };
   },

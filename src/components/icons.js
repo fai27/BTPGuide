@@ -44,7 +44,13 @@ import {
   Globe,
   FlaskConical,
   Leaf,
-  Apple
+  Apple,
+  QrCode,
+  Printer,
+  Download,
+  Package,
+  CheckSquare,
+  Square
 } from 'lucide';
 
 const ICON_MAP = {
@@ -92,7 +98,13 @@ const ICON_MAP = {
   'globe': Globe,
   'flask': FlaskConical,
   'leaf': Leaf,
-  'apple': Apple
+  'apple': Apple,
+  'qr-code': QrCode,
+  'printer': Printer,
+  'download': Download,
+  'package': Package,
+  'check-square': CheckSquare,
+  'square': Square
 };
 
 // Official BTPGuide Vector Monogram Logo

@@ -8,6 +8,7 @@ import './styles/screens.css';
 import { createDesktopNavbar, createBottomNavigation, createWebFooter } from './components/navbar.js';
 import { getIcon } from './components/icons.js';
 import { StorageService } from './services/storage.js';
+import { BarcodeScannerService } from './services/scanner.js';
 
 // Screens
 import { renderOnboardingScreen } from './screens/onboarding.js';
@@ -21,6 +22,7 @@ import { renderAdditiveDetailScreen } from './screens/additiveDetail.js';
 import { renderHistoryScreen } from './screens/history.js';
 import { renderEducationScreen } from './screens/education.js';
 import { renderProfileScreen } from './screens/profile.js';
+import { renderQrGeneratorScreen } from './screens/qrGenerator.js';
 
 class KenaliBTPApp {
   constructor() {
@@ -39,6 +41,9 @@ class KenaliBTPApp {
 
     // Listen to browser popstate for back button
     window.addEventListener('popstate', (e) => {
+      if (this.currentScreen === 'scanner') {
+        try { BarcodeScannerService.stopCamera(); } catch (err) {}
+      }
       if (e.state && e.state.screen) {
         this.navigateTo(e.state.screen, e.state.data, false);
       }
@@ -46,6 +51,15 @@ class KenaliBTPApp {
   }
 
   navigateTo(screenName, data = {}, pushHistory = true) {
+    // Teardown camera stream jika berpindah dari scanner ke layar lain
+    if (this.currentScreen === 'scanner' && screenName !== 'scanner') {
+      try {
+        BarcodeScannerService.stopCamera();
+      } catch (err) {
+        console.warn('Gagal mematikan scanner saat navigasi:', err);
+      }
+    }
+
     this.currentScreen = screenName;
     this.screenData = data;
 
@@ -140,6 +154,10 @@ class KenaliBTPApp {
         break;
       case 'education':
         screenElement = renderEducationScreen(navigate, this.screenData);
+        break;
+      case 'qr-generator':
+      case 'generator':
+        screenElement = renderQrGeneratorScreen(navigate, this.screenData);
         break;
       case 'profile':
         screenElement = renderProfileScreen(navigate);

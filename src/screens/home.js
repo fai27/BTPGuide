@@ -3,6 +3,7 @@ import { getIcon } from '../components/icons.js';
 import { SAMPLE_PRODUCTS, searchProducts } from '../data/products.js';
 import { BTP_CATEGORIES } from '../data/categories.js';
 import { StorageService } from '../services/storage.js';
+import { openProductCatalogModal } from '../components/modal.js';
 
 export function renderHomeScreen(navigateTo) {
   const container = document.createElement('div');
@@ -82,6 +83,9 @@ export function renderHomeScreen(navigateTo) {
           <button class="btn btn-white-outline" id="home-start-composition-btn">
             ${getIcon('camera', 18, '', '#FFFFFF')} Foto Komposisi
           </button>
+          <button class="btn btn-white-outline" id="home-goto-generator-btn">
+            ${getIcon('qr-code', 18, '', '#FFFFFF')} Generator QR
+          </button>
         </div>
       </div>
     </div>
@@ -146,12 +150,10 @@ export function renderHomeScreen(navigateTo) {
   container.querySelector('#home-profile-btn')?.addEventListener('click', () => navigateTo('profile'));
   container.querySelector('#home-start-scan-btn')?.addEventListener('click', () => navigateTo('scanner'));
   container.querySelector('#home-start-composition-btn')?.addEventListener('click', () => navigateTo('composition'));
+  container.querySelector('#home-goto-generator-btn')?.addEventListener('click', () => navigateTo('generator'));
   container.querySelector('#home-view-edu-btn')?.addEventListener('click', () => navigateTo('education'));
   container.querySelector('#view-all-products-btn')?.addEventListener('click', () => {
-    // Focus search input
-    const input = container.querySelector('#home-search-input');
-    input?.focus();
-    input?.scrollIntoView({ behavior: 'smooth' });
+    openProductCatalogModal(navigateTo);
   });
 
   // Product cards click
