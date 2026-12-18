@@ -35,3 +35,17 @@ http://localhost:5173/
 
 Untuk petunjuk lebih detail mengenai pengujian kamera di HP atau sinkronisasi Excel, silakan baca **[PANDUAN_PENGGUNA.md](./PANDUAN_PENGGUNA.md)**.
 
+---
+
+## 🚀 DEPLOYMENT KE CLOUD (VERCEL)
+
+Proyek BTPGuide telah dilengkapi file konfigurasi [`vercel.json`](file:///d:/Kuliah/Semester%205/Tekno/Project/BTPGuide/vercel.json) untuk routing Single-Page Application (SPA) dan HTTPS otomatis:
+
+```bash
+# Cara 1: Deploy instan via Terminal
+npx vercel --prod
+
+# Cara 2: Hubungkan ke dashboard Vercel (https://vercel.com)
+# Import repositori GitHub BTPGuide -> Vercel akan otomatis mengenali Vite (npm run build -> dist).
+```
+Deployment via Vercel memberikan URL HTTPS permanen gratis (misal: `https://btpguide.vercel.app`) sehingga kamera HP dan WebRTC dapat diakses tanpa tunneling sementara seperti ngrok.

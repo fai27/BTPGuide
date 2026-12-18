@@ -7,7 +7,6 @@ let tesseractLoadingPromise = null;
 
 /**
  * Memuat library Tesseract.js secara dinamis via CDN saat pertama kali dibutuhkan.
- * Menghemat waktu muat awal aplikasi jika pengguna tidak membuka fitur OCR.
  */
 export async function loadTesseractLibrary() {
   if (window.Tesseract) {
@@ -19,11 +18,10 @@ export async function loadTesseractLibrary() {
   }
 
   tesseractLoadingPromise = new Promise((resolve, reject) => {
-    // Cek apakah script tag sudah ada
     const existing = document.querySelector(`script[src="${TESSERACT_CDN_URL}"]`);
     if (existing) {
       existing.addEventListener('load', () => resolve(window.Tesseract));
-      existing.addEventListener('error', (e) => reject(new Error('Gagal memuat script Tesseract')));
+      existing.addEventListener('error', () => reject(new Error('Gagal memuat script Tesseract')));
       return;
     }
 
@@ -47,137 +45,172 @@ export async function loadTesseractLibrary() {
 }
 
 /**
- * Optimasi pra-pemrosesan gambar untuk HP:
- * Membatasi ukuran maksimal (maks 1600px) agar performa OCR cepat dan tidak membebani RAM browser mobile.
+ * Pra-pemrosesan gambar label untuk OCR:
+ * - Upscale gambar kecil/thumbnail agar huruf cukup besar untuk Tesseract
+ * - Downscale gambar terlalu besar (maks 1800px) agar ringan di HP
+ * - Konversi grayscale + peningkatan kontras agar teks cokelat/hitam di latar krem lebih tajam
+ * - Mendukung rotasi (angleDeg) untuk mengatasi foto kemasan yang miring
  */
-export async function preprocessImage(imageSource) {
+export async function preprocessImage(imageSource, angleDeg = 0) {
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
 
     img.onload = () => {
-      const maxDim = 1600;
+      const minTarget = 1200;
+      const maxDim = 1800;
       let width = img.width;
       let height = img.height;
 
-      if (width > maxDim || height > maxDim) {
-        if (width > height) {
-          height = Math.round((height * maxDim) / width);
-          width = maxDim;
-        } else {
-          width = Math.round((width * maxDim) / height);
-          height = maxDim;
-        }
+      const longest = Math.max(width, height);
+      if (longest < minTarget && longest > 0) {
+        const scale = Math.min(3, minTarget / longest);
+        width = Math.round(width * scale);
+        height = Math.round(height * scale);
+      } else if (longest > maxDim) {
+        const scale = maxDim / longest;
+        width = Math.round(width * scale);
+        height = Math.round(height * scale);
       }
 
+      const rad = (angleDeg * Math.PI) / 180;
+      const sin = Math.abs(Math.sin(rad));
+      const cos = Math.abs(Math.cos(rad));
+      const outW = Math.round(width * cos + height * sin);
+      const outH = Math.round(width * sin + height * cos);
+
       const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
+      canvas.width = outW;
+      canvas.height = outH;
       const ctx = canvas.getContext('2d');
 
-      // Gambar ulang ke canvas
-      ctx.drawImage(img, 0, 0, width, height);
+      // Isi latar putih agar area tepi hasil rotasi tidak hitam
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, outW, outH);
 
-      // Tingkatkan kontras sedikit agar teks kemasan lebih tegas terbaca
+      ctx.save();
+      ctx.translate(outW / 2, outH / 2);
+      if (angleDeg !== 0) ctx.rotate(rad);
+      ctx.drawImage(img, -width / 2, -height / 2, width, height);
+      ctx.restore();
+
+      // Grayscale + peningkatan kontras untuk mempertegas teks kemasan
+      try {
+        const imgData = ctx.getImageData(0, 0, outW, outH);
+        const d = imgData.data;
+        const contrast = 1.35;
+        const intercept = 128 * (1 - contrast);
+        for (let i = 0; i < d.length; i += 4) {
+          const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          let v = gray * contrast + intercept;
+          if (v < 0) v = 0;
+          if (v > 255) v = 255;
+          d[i] = d[i + 1] = d[i + 2] = v;
+        }
+        ctx.putImageData(imgData, 0, 0);
+      } catch {
+        // Lewati jika canvas tainted oleh CORS
+      }
+
       resolve(canvas.toDataURL('image/jpeg', 0.92));
     };
 
-    img.onerror = () => {
-      // Jika gagal memuat image canvas, kembalikan source aslinya
-      resolve(imageSource);
-    };
-
+    img.onerror = () => resolve(imageSource);
     img.src = imageSource;
   });
 }
 
+function scoreOcrCandidate(text, confidence) {
+  const clean = (text || '').trim();
+  const hasKeywords = /(komposisi|gula|garam|tepung|minyak|pengemulsi|pengawet|perisa|pewarna|penguat|lesitin|susu|air)/i.test(clean);
+  return (confidence || 0) + (hasKeywords ? 25 : 0) + Math.min(20, clean.length / 10);
+}
+
 /**
- * Menjalankan OCR nyata terhadap foto kemasan produk menggunakan Tesseract.js
- * @param {string} imageSource - URL gambar atau Base64 Data URL
- * @param {function} onProgress - Callback progress: ({ status, progress, percent }) => void
- * @returns {Promise<{ text: string, confidence: number }>}
+ * Menjalankan OCR nyata terhadap foto kemasan produk menggunakan Tesseract.js.
+ * Dilengkapi auto-retry rotasi (+15° / -15°) jika foto miring dan hasil awal kurang terbaca.
  */
 export async function performRealOcr(imageSource, onProgress = null) {
   if (!imageSource) {
     throw new Error('Foto tidak valid atau kosong');
   }
 
-  // 1. Muat engine Tesseract
-  if (onProgress) onProgress({ status: 'Memuat modul AI Tesseract OCR...', percent: 15 });
+  if (onProgress) onProgress({ status: 'Memuat modul Tesseract OCR...', percent: 15 });
   const Tesseract = await loadTesseractLibrary();
 
-  // 2. Optimasi resolusi foto
-  if (onProgress) onProgress({ status: 'Mengoptimalkan kualitas foto label...', percent: 25 });
-  const optimizedImage = await preprocessImage(imageSource);
+  if (onProgress) onProgress({ status: 'Mempertajam kontras & resolusi foto label...', percent: 25 });
+  const optimizedImage = await preprocessImage(imageSource, 0);
 
-  // 3. Jalankan pengenalan karakter (Bahasa Indonesia + Inggris untuk istilah BTP)
   if (onProgress) onProgress({ status: 'Membaca tulisan pada kemasan produk...', percent: 40 });
 
+  let worker = null;
   try {
-    // Model 'ind+eng' optimal untuk membaca komposisi kemasan berlabel BPOM
-    const worker = await Tesseract.createWorker(['ind', 'eng'], 1, {
+    worker = await Tesseract.createWorker(['ind', 'eng'], 1, {
       logger: (m) => {
         if (onProgress && m && typeof m.progress === 'number') {
-          // Normalisasi progress 40% - 95%
-          const pct = Math.min(95, Math.round(40 + m.progress * 55));
+          const pct = Math.min(82, Math.round(40 + m.progress * 42));
           const statusText = m.status === 'recognizing text'
-            ? `Mengekstrak karakter: ${Math.round(m.progress * 100)}%`
+            ? `Mengekstrak teks label: ${Math.round(m.progress * 100)}%`
             : (m.status || 'Memproses teks...');
           onProgress({ status: statusText, percent: pct });
         }
       }
     });
-
-    const result = await worker.recognize(optimizedImage);
-    await worker.terminate();
-
-    const rawText = result?.data?.text || '';
-    const cleanText = cleanOcrResult(rawText);
-
-    return {
-      text: cleanText,
-      rawText: rawText,
-      confidence: result?.data?.confidence || 0
-    };
   } catch (error) {
-    console.warn('OCR ind+eng gagal, mencoba model cadangan eng:', error);
+    console.warn('OCR ind+eng gagal, menggunakan model cadangan eng:', error);
+    worker = await Tesseract.createWorker('eng', 1);
+  }
 
-    // Cadangan darurat jika data bahasa 'ind' gagal diunduh: gunakan model default 'eng'
-    const workerEng = await Tesseract.createWorker('eng', 1, {
-      logger: (m) => {
-        if (onProgress && m && typeof m.progress === 'number') {
-          const pct = Math.min(95, Math.round(40 + m.progress * 55));
-          onProgress({ status: `Mengekstrak teks (cadangan): ${Math.round(m.progress * 100)}%`, percent: pct });
+  try {
+    const first = await worker.recognize(optimizedImage);
+    let bestText = cleanOcrResult(first?.data?.text || '');
+    let bestRaw = first?.data?.text || '';
+    let bestConf = first?.data?.confidence || 0;
+    let bestScore = scoreOcrCandidate(bestText, bestConf);
+
+    // Jika hasil awal rendah/sedikit (sering terjadi pada foto kemasan miring), coba koreksi kemiringan +15° & -15°
+    const needsDeskew = bestConf < 60 || bestText.length < 30 || !/(komposisi|gula|garam|tepung|minyak|air|pengemulsi|pengawet|perisa)/i.test(bestText);
+
+    if (needsDeskew) {
+      for (const angle of [15, -15]) {
+        if (onProgress) {
+          onProgress({ status: `Meluruskan foto miring (${angle > 0 ? '+' : ''}${angle}°)...`, percent: angle > 0 ? 86 : 93 });
+        }
+        const rotatedImg = await preprocessImage(imageSource, angle);
+        const attempt = await worker.recognize(rotatedImg);
+        const candText = cleanOcrResult(attempt?.data?.text || '');
+        const candConf = attempt?.data?.confidence || 0;
+        const candScore = scoreOcrCandidate(candText, candConf);
+
+        if (candScore > bestScore) {
+          bestScore = candScore;
+          bestText = candText;
+          bestRaw = attempt?.data?.text || '';
+          bestConf = candConf;
         }
       }
-    });
+    }
 
-    const resultEng = await workerEng.recognize(optimizedImage);
-    await workerEng.terminate();
+    await worker.terminate();
 
-    const rawText = resultEng?.data?.text || '';
     return {
-      text: cleanOcrResult(rawText),
-      rawText: rawText,
-      confidence: resultEng?.data?.confidence || 0
+      text: bestText,
+      rawText: bestRaw,
+      confidence: bestConf
     };
+  } catch (err) {
+    try { await worker.terminate(); } catch {}
+    throw err;
   }
 }
 
-/**
- * Membersihkan noise umum dari output OCR kemasan makanan
- */
 function cleanOcrResult(text) {
   if (!text) return '';
 
   return text
-    // Ganti newline ganda berlebih
     .replace(/\r\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
-    // Rapikan spasi ganda
     .replace(/[ \t]{2,}/g, ' ')
-    // Hapus karakter aneh di tepi kata
     .replace(/[|~`_]/g, '')
     .trim();
 }
-

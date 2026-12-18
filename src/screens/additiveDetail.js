@@ -161,7 +161,7 @@ export function renderAdditiveDetailScreen(navigateTo, data = {}) {
 
     searchResults.innerHTML = matches.slice(0, 5).map(m => `
       <div class="search-result-item" data-additive-id="${m.id}">
-        <span class="brand-logo-badge" style="width: 28px; height: 28px;" title="BTPGuide">${getBrandLogo(16, '', '#FFF')}</span>
+        <span class="brand-logo-badge" style="width: 28px; height: 28px;" title="LabelCek">${getBrandLogo(16, '', '#FFF')}</span>
         <div class="search-result-text">
           <div class="search-result-title">${m.name}</div>
           <div class="search-result-sub">${m.insOrECode} • ${m.function}</div>

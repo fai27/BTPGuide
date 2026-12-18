@@ -23,7 +23,7 @@ export function renderProfileScreen(navigateTo) {
         </div>
       </div>
       <div class="flex items-center gap-2">
-        <span class="badge badge-primary text-xs font-mono font-bold">BTPGuide v1.0.0</span>
+        <span class="badge badge-primary text-xs font-mono font-bold">LabelCek v1.0.0</span>
       </div>
     </div>
 
@@ -39,7 +39,7 @@ export function renderProfileScreen(navigateTo) {
             <div class="profile-status-indicator" title="Sistem Aktif & Terhubung"></div>
           </div>
           <div class="profile-user-details">
-            <h3 class="profile-user-name">Pengguna Tamu BTPGuide</h3>
+            <h3 class="profile-user-name">Pengguna UMKM LabelCek</h3>
             <div class="profile-user-role-row">
               <span class="profile-role-pill">
                 ${getIcon('shield-check', 14)} Akun Tamu / Mahasiswa
@@ -130,7 +130,7 @@ export function renderProfileScreen(navigateTo) {
             </div>
             <div class="profile-info-row">
               <span class="profile-info-label">Versi Engine</span>
-              <span class="profile-info-val">BTPGuide Core v1.0.0</span>
+              <span class="profile-info-val">LabelCek Core v1.0.0</span>
             </div>
           </div>
         </div>
@@ -146,7 +146,7 @@ export function renderProfileScreen(navigateTo) {
             <button class="profile-action-btn-item" id="profile-repeat-onboarding-btn">
               <span class="flex items-center gap-2.5">
                 ${getIcon('book-open', 18, '', '#176B45')}
-                <span>Tampilkan Panduan Awal (Onboarding)</span>
+                <span>Tampilkan Landing Page / Panduan Awal</span>
               </span>
               ${getIcon('chevron-right', 16, '', '#8C9E93')}
             </button>
@@ -173,19 +173,19 @@ export function renderProfileScreen(navigateTo) {
         <div class="profile-vision-card">
           <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
             <div class="flex items-center gap-2.5">
-              <span class="brand-logo-badge" style="width: 34px; height: 34px;" title="BTPGuide Logo">
+              <span class="brand-logo-badge" style="width: 34px; height: 34px;" title="LabelCek Logo">
                 ${getBrandLogo(18, '', '#FFF')}
               </span>
               <div>
-                <h4 class="font-bold text-sm text-primary">BTPGuide Platform</h4>
-                <p class="text-xs text-secondary italic">"Kenali isi makananmu, pilih dengan lebih bijak."</p>
+                <h4 class="font-bold text-sm text-primary">LabelCek Platform</h4>
+                <p class="text-xs text-secondary italic">"Sistem Pemeriksa Label dan BTP untuk UMKM Pangan."</p>
               </div>
             </div>
             <span class="badge badge-neutral text-[11px]">Proyek Akademik 2024/2025</span>
           </div>
 
           <p class="text-xs text-secondary leading-relaxed mb-3">
-            <strong>BTPGuide</strong> adalah platform edukasi kesehatan berbasis web modern yang dirancang untuk membantu masyarakat mengenali istilah Bahan Tambahan Pangan (BTP) pada label kemasan makanan olahan secara akurat, ilmiah, dan objektif.
+            <strong>LabelCek</strong> adalah sistem pemeriksa label dan Bahan Tambahan Pangan (BTP) berbasis web yang membantu UMKM pangan memeriksa kelengkapan label, kesesuaian BTP, alergen, dan penyusunan teks komposisi sebelum kemasan dicetak.
           </p>
 
           <div class="notice-box text-xs">
@@ -205,7 +205,7 @@ export function renderProfileScreen(navigateTo) {
         <div class="p-3 bg-secondary rounded-lg border border-primary/20 flex items-center justify-between flex-wrap gap-2 text-xs">
           <div class="flex items-center gap-2">
             <span class="text-primary">${getIcon('info', 18)}</span>
-            <span>Semua ambang batas keamanan dan kategori BTP pada BTPGuide merujuk pada standar hukum resmi:</span>
+            <span>Semua ambang batas keamanan dan kategori BTP pada LabelCek merujuk pada standar hukum resmi:</span>
           </div>
           <button class="btn btn-primary btn-sm text-xs py-1.5" id="reg-open-glossary-btn">
             ${getIcon('book-open', 14)} Buka Kamus 29 BTP

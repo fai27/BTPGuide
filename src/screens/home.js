@@ -1,5 +1,5 @@
 // Layar B: Home Dashboard
-import { getIcon } from '../components/icons.js';
+import { getIcon, getBrandLogo } from '../components/icons.js';
 import { SAMPLE_PRODUCTS, searchProducts } from '../data/products.js';
 import { BTP_CATEGORIES } from '../data/categories.js';
 import { StorageService } from '../services/storage.js';
@@ -9,7 +9,7 @@ export function renderHomeScreen(navigateTo) {
   const container = document.createElement('div');
   container.className = 'home-screen';
 
-  const history = StorageService.getHistory();
+  const history = Array.isArray(StorageService.getHistory()) ? StorageService.getHistory() : [];
   const totalScanned = history.length;
   const uniqueProducts = new Set(history.map(h => h.name)).size;
 
@@ -21,12 +21,24 @@ export function renderHomeScreen(navigateTo) {
     <div class="home-hero-split">
       <div class="flex flex-col justify-between gap-4">
         <div>
-          <span class="greeting-sub">Halo, selamat datang! 👋</span>
+          <div class="home-brand-row">
+            <div class="home-brand">
+              <span class="brand-logo-badge home-brand-logo" title="LabelCek Logo">${getBrandLogo(44)}</span>
+              <div class="home-brand-text">
+                <span class="home-brand-title">LabelCek</span>
+                <span class="greeting-sub">Dashboard Pemeriksa Label UMKM</span>
+              </div>
+            </div>
+            <button class="btn btn-ghost btn-xs text-xs text-primary font-bold flex items-center gap-1 home-landing-link" id="home-view-landing-btn" title="Buka Halaman Awal">
+              ${getIcon('info', 14)}
+              <span>Halaman Awal</span>
+            </button>
+          </div>
           <h1 class="text-2xl lg:text-3xl font-extrabold text-primary mt-1 mb-2">
-            Kenali Isi Makananmu, Pilih dengan Lebih Bijak
+            Periksa Kelengkapan Label, BTP, dan Alergen Produk Anda
           </h1>
           <p class="text-secondary text-sm leading-relaxed max-w-xl">
-            Periksa Bahan Tambahan Pangan (BTP) pada makanan & minuman kemasan dengan pemindaian barcode atau foto label komposisi sesuai standar BPOM RI.
+            Unggah desain atau foto label makanan untuk pemeriksaan status Hijau/Kuning/Merah, atau susun teks komposisi sesuai aturan BPOM No. 31/2018 & No. 11/2019.
           </p>
         </div>
 
@@ -63,39 +75,39 @@ export function renderHomeScreen(navigateTo) {
         </div>
       </div>
 
-      <!-- Big Scanner Hero Card -->
+      <!-- Big UMKM Action Hero Card -->
       <div class="scan-hero-card">
         <div class="scan-hero-decor"></div>
         
         <div class="scan-hero-icon-bubble">
-          ${getIcon('barcode', 28, '', '#FFFFFF')}
+          ${getIcon('shield-check', 28, '', '#FFFFFF')}
         </div>
 
-        <h3 class="scan-hero-title">Pindai & Cek Produk</h3>
+        <h3 class="scan-hero-title">Audit Label & Susun Komposisi</h3>
         <p class="scan-hero-desc">
-          Arahkan kamera ke barcode kemasan atau potret tabel komposisi di bagian belakang untuk deteksi BTP instan.
+          Unggah foto atau desain label untuk mengecek informasi wajib, batas BTP per kategori pangan, dan alergen sebelum kemasan dicetak.
         </p>
 
         <div class="scan-hero-actions">
-          <button class="btn btn-white" id="home-start-scan-btn">
-            ${getIcon('barcode', 20, '', '#176B45')} Mulai Scan Barcode
-          </button>
-          <button class="btn btn-white-outline" id="home-start-composition-btn">
-            ${getIcon('camera', 18, '', '#FFFFFF')} Foto Komposisi
+          <button class="btn btn-white" id="home-start-composition-btn">
+            ${getIcon('upload', 20, '', '#176B45')} Unggah & Periksa Label
           </button>
           <button class="btn btn-white-outline" id="home-goto-generator-btn">
-            ${getIcon('qr-code', 18, '', '#FFFFFF')} Generator QR
+            ${getIcon('file-text', 18, '', '#FFFFFF')} Susun Komposisi
+          </button>
+          <button class="btn btn-white-outline" id="home-goto-edu-cta">
+            ${getIcon('book-open', 18, '', '#FFFFFF')} Kamus BTP Gratis
           </button>
         </div>
       </div>
     </div>
 
-    <!-- Produk Populer -->
+    <!-- Referensi Contoh Label Produk Beredar -->
     <section class="mt-8">
       <div class="section-header">
         <div>
-          <h3 class="section-title">Produk Populer Terdaftar</h3>
-          <p class="text-xs text-secondary mt-0.5">Sampel produk kemasan beredar di Indonesia yang siap diuji</p>
+          <h3 class="section-title">Referensi Contoh Label Produk Beredar</h3>
+          <p class="text-xs text-secondary mt-0.5">Contoh komposisi dan penggunaan BTP pada produk berizin edar sebagai bahan perbandingan UMKM</p>
         </div>
         <span class="section-more-link" id="view-all-products-btn">
           Lihat Semua ${getIcon('chevron-right', 16)}
@@ -148,9 +160,11 @@ export function renderHomeScreen(navigateTo) {
 
   // Event Listeners
   container.querySelector('#home-profile-btn')?.addEventListener('click', () => navigateTo('profile'));
+  container.querySelector('#home-view-landing-btn')?.addEventListener('click', () => navigateTo('landing'));
   container.querySelector('#home-start-scan-btn')?.addEventListener('click', () => navigateTo('scanner'));
   container.querySelector('#home-start-composition-btn')?.addEventListener('click', () => navigateTo('composition'));
-  container.querySelector('#home-goto-generator-btn')?.addEventListener('click', () => navigateTo('generator'));
+  container.querySelector('#home-goto-generator-btn')?.addEventListener('click', () => navigateTo('builder'));
+  container.querySelector('#home-goto-edu-cta')?.addEventListener('click', () => navigateTo('education'));
   container.querySelector('#home-view-edu-btn')?.addEventListener('click', () => navigateTo('education'));
   container.querySelector('#view-all-products-btn')?.addEventListener('click', () => {
     openProductCatalogModal(navigateTo);

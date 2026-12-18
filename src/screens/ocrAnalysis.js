@@ -1,5 +1,7 @@
 import { getIcon } from '../components/icons.js';
-import { analyzeCompositionText, extractCompositionSection } from '../services/ocrMatcher.js';
+import { extractCompositionSection } from '../services/ocrMatcher.js';
+import { auditProductLabel } from '../services/labelAuditor.js';
+import { FOOD_CATEGORIES } from '../data/foodCategories.js';
 import { showToast } from '../components/toast.js';
 import { StorageService } from '../services/storage.js';
 import { ScanLogService } from '../services/api/scanLogService.js';
@@ -9,24 +11,45 @@ export function renderOcrAnalysisScreen(navigateTo, data = {}) {
   const container = document.createElement('div');
   container.className = 'ocr-screen';
 
-  const defaultSample = 'KOMPOSISI: Gula, garam, tepung terigu, pengatur keasaman asam sitrat, penguat rasa monosodium glutamat, perisa identik alami, antioksidan TBHQ.';
+  const defaultSample = 'ROTI MANIS COKELAT\nKOMPOSISI: Tepung terigu, air, gula, pengawet (kalsium propionat).\nBerat Bersih: 120 g\nDiproduksi oleh: UMKM Sari Rasa, Bandung\nP-IRT No. 2063273010123-28\nBaik digunakan sebelum: 15 Desember 2026';
   const initialRawInput = data.rawOcrText || defaultSample;
-  const previewImage = data.image || 'https://images.unsplash.com/photo-1566478989037-eec170784d0b?auto=format&fit=crop&w=400&q=80';
+  const previewImage = data.image || 'https://images.unsplash.com/photo-1590080875515-8a3a8dc5735e?auto=format&fit=crop&w=400&q=80';
 
   let currentFullRawText = initialRawInput;
   let currentCompositionText = initialRawInput;
   let isCompositionExtracted = false;
-  let currentAnalysis = null;
+  let foodCategoryId = data.foodCategoryId || 'bakeri-kue';
+  let auditMode = data.auditMode || 'full';
+  let productName = data.productName || data.preset?.title || '';
+  const manualChecks = {};
+  const dosages = {};
+  let currentAudit = null;
 
   container.innerHTML = `
     <!-- Screen Header -->
-    <div class="flex items-center gap-3">
-      <button class="header-action-btn" id="ocr-back-btn" aria-label="Kembali">
-        ${getIcon('arrow-left', 20)}
-      </button>
-      <div>
-        <h2 class="text-lg font-bold">Proses Analisis Komposisi</h2>
-        <p class="text-xs text-secondary">Pencocokan istilah BTP berbasis Peraturan BPOM No. 11/2019</p>
+    <div class="flex items-center justify-between flex-wrap gap-2">
+      <div class="flex items-center gap-3">
+        <button class="header-action-btn" id="ocr-back-btn" aria-label="Kembali">
+          ${getIcon('arrow-left', 20)}
+        </button>
+        <div>
+          <h2 class="text-lg font-bold">Hasil Pemeriksaan Label</h2>
+          <p class="text-xs text-secondary">Audit kelengkapan label, kesesuaian BTP, dan alergen (BPOM No. 31/2018 & 11/2019)</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <label for="audit-mode-select" class="text-xs font-semibold text-secondary">Mode:</label>
+        <select id="audit-mode-select" class="workbench-select text-xs" style="width: auto; max-width: 170px;">
+          <option value="full" ${auditMode === 'full' ? 'selected' : ''}>Label Utuh</option>
+          <option value="composition-only" ${auditMode === 'composition-only' ? 'selected' : ''}>Komposisi Saja</option>
+        </select>
+        <label for="audit-category-select" class="text-xs font-semibold text-secondary">Kategori:</label>
+        <select id="audit-category-select" class="workbench-select text-xs" style="width: auto; max-width: 220px;">
+          ${FOOD_CATEGORIES.map(c => `
+            <option value="${c.id}" ${c.id === foodCategoryId ? 'selected' : ''}>${c.code} — ${c.name}</option>
+          `).join('')}
+        </select>
       </div>
     </div>
 
@@ -40,19 +63,19 @@ export function renderOcrAnalysisScreen(navigateTo, data = {}) {
       <div class="progress-steps-list">
         <div class="progress-step-row" id="step-row-1">
           <div class="step-indicator-circle">1</div>
-          <span>Membaca teks pada foto kemasan (OCR)</span>
+          <span>Membaca teks pada desain / foto label (OCR)</span>
         </div>
         <div class="progress-step-row" id="step-row-2">
           <div class="step-indicator-circle">2</div>
-          <span>Mengisolasi bagian komposisi & memfilter teks bising</span>
+          <span>Memeriksa kelengkapan informasi wajib label</span>
         </div>
         <div class="progress-step-row" id="step-row-3">
           <div class="step-indicator-circle">3</div>
-          <span>Mencocokkan istilah dengan basis data BPOM</span>
+          <span>Memeriksa BTP terhadap kategori pangan & batas maksimum</span>
         </div>
         <div class="progress-step-row" id="step-row-4">
           <div class="step-indicator-circle">4</div>
-          <span>Menyiapkan ringkasan edukasi & keamanan pangan</span>
+          <span>Memeriksa informasi alergen & menyusun saran perbaikan</span>
         </div>
       </div>
 
@@ -61,140 +84,161 @@ export function renderOcrAnalysisScreen(navigateTo, data = {}) {
       </div>
     </div>
 
-    <!-- Analysis Output (Revealed after progress completes) -->
+    <!-- Analysis Output -->
     <div id="ocr-results-container" style="display: none;" class="flex-col gap-4">
-      
-      <!-- Smart Detection Banner for Nutrition Facts Mistake -->
+
+      <!-- Warning jika salah foto Tabel Nilai Gizi -->
       <div id="nutrition-facts-warning" class="notice-box" style="display: none; background-color: #FEF9E7; border: 1.5px solid #F9E79F; border-radius: var(--radius-md); padding: 12px 14px; gap: 10px;">
         <span class="notice-icon" style="color: #D4AC0D; flex-shrink: 0; margin-top: 2px;">${getIcon('alert-triangle', 22, '', '#D4AC0D')}</span>
         <div class="notice-content">
           <strong style="color: #7D6608; font-size: 0.9rem;">Terdeteksi Tabel Nilai Gizi, Bukan Komposisi:</strong>
           <p class="mt-1" style="color: #7D6608; font-size: 0.82rem; line-height: 1.5;">
-            Foto yang kamu unggah adalah tabel <strong>Informasi Nilai Gizi (Nutrition Facts)</strong> yang berisi gramatur gizi (energi, lemak, vitamin). 
-            Bahan Tambahan Pangan (BTP) seperti <em>penstabil, perisa, pewarna, pengawet</em> tercantum pada bagian <strong>"KOMPOSISI" (Ingredients)</strong> di samping kemasan.
+            Gambar yang diunggah berisi tabel <strong>Informasi Nilai Gizi</strong>. Pastikan bagian <strong>"KOMPOSISI"</strong> dan informasi wajib lainnya juga masuk ke dalam bingkai label.
           </p>
           <button type="button" class="btn btn-sm btn-outline mt-2.5" id="btn-rephoto-composition" style="border-color: #B7950B; color: #7D6608; background: #FFFFFF; font-weight: 700;">
-            ${getIcon('camera', 16, '', '#7D6608')} Foto Ulang Bagian Komposisi
+            ${getIcon('camera', 16, '', '#7D6608')} Unggah Ulang Label
           </button>
         </div>
       </div>
 
-      <!-- Smart Extraction Status Banner -->
-      <div id="composition-isolated-banner" style="display: none; background: linear-gradient(135deg, rgba(18,84,54,0.06), rgba(30,130,76,0.12)); border: 1.5px solid rgba(18,84,54,0.22); border-radius: var(--radius-md); padding: 12px 14px; align-items: center; justify-content: space-between; gap: 12px;">
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <span style="color: var(--primary); display: flex; flex-shrink: 0;">${getIcon('check', 20)}</span>
-          <div>
-            <h4 style="font-size: 0.88rem; font-weight: 700; color: var(--primary); margin: 0;">Komposisi Berhasil Diisolasi Secara Cerdas</h4>
-            <p style="font-size: 0.78rem; color: var(--text-secondary); margin: 2px 0 0 0;">Instruksi penyimpanan, aturan pakai, & tabel nilai gizi telah otomatis dipisahkan agar hasil lebih rapi dan presisi.</p>
-          </div>
+      <!-- Hint jika foto hanya potongan komposisi -->
+      <div id="comp-only-hint-banner" class="notice-box" style="display: none; background-color: #EDF7F0; border: 1.5px solid #9BD0AE; border-radius: var(--radius-md); padding: 12px 14px; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap;">
+        <div style="flex: 1; min-width: 220px;">
+          <strong style="color: #125436; font-size: 0.86rem;">Foto terlihat hanya memuat bagian Komposisi saja</strong>
+          <p class="mt-0.5" style="color: #2B4C3B; font-size: 0.78rem; line-height: 1.45;">
+            Informasi Netto, Produsen, P-IRT, dan Kedaluwarsa tidak ikut terfoto sehingga muncul tanda merah. Jika hanya ingin memeriksa <strong>BTP &amp; Alergen</strong>, ganti ke Mode Komposisi Saja.
+          </p>
         </div>
-        <span class="badge badge-primary text-xs" style="white-space: nowrap; flex-shrink: 0;">Fokus Komposisi</span>
+        <button type="button" class="btn btn-sm btn-primary" id="btn-switch-comp-only">
+          Ganti ke Mode Komposisi Saja
+        </button>
       </div>
 
-      <!-- Card 1: Focused Composition Preview & Edit -->
-      <div class="card p-4">
-        <div class="ocr-card-header">
-          <div>
-            <span class="ocr-section-title">
-              ${getIcon('book-open', 16)} Komposisi Terbaca
-            </span>
-            <p class="text-xs text-secondary mt-0.5">Istilah Bahan Tambahan Pangan ditandai warna hijau</p>
+      <!-- STATUS UTAMA: HIJAU / KUNING / MERAH -->
+      <div id="audit-status-banner" class="audit-status-banner audit-status-hijau">
+        <div class="audit-status-head">
+          <div class="flex items-center gap-3">
+            <span id="audit-status-dot" class="audit-status-dot"></span>
+            <div>
+              <div class="text-xs font-bold uppercase tracking-wide opacity-80" id="audit-status-kicker">Status Pemeriksaan Label</div>
+              <h3 class="text-lg font-extrabold" id="audit-status-title">Memenuhi Ketentuan</h3>
+            </div>
           </div>
-          <button type="button" class="btn btn-sm btn-outline" id="btn-toggle-edit-composition" style="font-size: 0.75rem; padding: 4px 10px;">
-            ${getIcon('edit', 14)} Koreksi Teks
+          <div class="flex items-center gap-2 flex-wrap" id="audit-status-counters"></div>
+        </div>
+        <p class="text-sm mt-2" id="audit-status-summary"></p>
+      </div>
+
+      <!-- SARAN PERBAIKAN -->
+      <div class="workbench-panel" id="audit-recommendations-panel">
+        <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
+          <div>
+            <h3 class="workbench-heading">Saran Perbaikan</h3>
+            <p class="text-xs text-secondary">Daftar hal yang perlu disesuaikan sebelum label dicetak</p>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-open-builder-from-audit">
+            ${getIcon('file-text', 15)} Susun Ulang Komposisi
           </button>
         </div>
+        <div id="audit-recommendations-list" class="flex flex-col gap-2"></div>
+      </div>
 
-        <!-- Highlighted Render -->
-        <div id="ocr-highlighted-box" class="ocr-highlight-box">
-          <span class="text-muted">Memuat teks komposisi...</span>
+      <!-- 3 PILAR AUDIT: LABEL, BTP, ALERGEN -->
+      <div class="audit-pillars-grid">
+        <!-- Pilar 1: Pemeriksaan Kelengkapan Label -->
+        <div class="workbench-panel">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="workbench-heading">1. Kelengkapan Informasi Label</h3>
+            <span class="text-xs font-bold text-primary" id="label-checklist-score">0/8</span>
+          </div>
+          <p class="text-xs text-muted mb-3">Centang secara manual jika informasi sudah ada di desain namun tidak terbaca OCR (misal logo Halal).</p>
+          <div id="label-checklist-container" class="audit-checklist-list"></div>
         </div>
 
-        <!-- Inline Editor (Hidden by default, toggled via button) -->
-        <div id="composition-edit-drawer" style="display: none; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border);">
-          <label for="ocr-composition-editor" class="text-xs font-bold text-secondary uppercase block mb-1">
-            Koreksi Teks Komposisi:
-          </label>
-          <textarea id="ocr-composition-editor" class="raw-text-editor-box" rows="3" placeholder="Ketik atau perbaiki daftar komposisi..."></textarea>
-          <div class="flex justify-end gap-2 mt-2">
-            <button type="button" class="btn btn-sm btn-secondary" id="btn-cancel-edit-composition">Batal</button>
-            <button type="button" class="btn btn-sm btn-primary" id="btn-save-edit-composition">Simpan & Analisis Ulang</button>
+        <!-- Pilar 2: Pemeriksaan Alergen -->
+        <div class="workbench-panel">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="workbench-heading">2. Pemeriksaan Alergen</h3>
+            <span id="allergen-status-pill" class="audit-pill audit-pill-hijau">Aman</span>
           </div>
+          <div id="allergen-results-body" class="text-xs text-secondary"></div>
         </div>
       </div>
 
-      <!-- Card 2: Structured Detected Additives List -->
-      <div class="card p-4">
-        <div class="ocr-card-header">
+      <!-- Pilar 3: Pemeriksaan BTP & Batas Maksimum -->
+      <div class="workbench-panel">
+        <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
           <div>
-            <span class="ocr-section-title">
-              ${getIcon('shield-check', 16)} Bahan Tambahan Pangan (BTP) Terdeteksi
-            </span>
-            <p class="text-xs text-secondary mt-0.5">Divalidasi dengan standar regulasi pangan BPOM</p>
+            <h3 class="workbench-heading">3. Pemeriksaan BTP & Batas Maksimum (BTM)</h3>
+            <p class="text-xs text-secondary">Validasi terhadap kategori pangan yang dipilih. Masukkan takaran (mg/kg) bila ada untuk cek BTM.</p>
           </div>
           <span class="badge badge-primary text-xs" id="detected-count-badge">0 BTP</span>
         </div>
 
-        <div id="btp-cards-list" class="btp-cards-container">
-          <!-- Dynamically populated -->
+        <div id="btp-cards-list" class="btp-cards-container"></div>
+      </div>
+
+      <!-- Teks Komposisi Terbaca & Koreksi -->
+      <div class="workbench-panel">
+        <div class="ocr-card-header">
+          <div>
+            <span class="ocr-section-title">${getIcon('book-open', 16)} Teks Komposisi Terdeteksi</span>
+            <p class="text-xs text-secondary mt-0.5">Istilah BTP ditandai warna hijau</p>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline" id="btn-toggle-edit-composition" style="font-size: 0.75rem; padding: 4px 10px;">
+            Koreksi Komposisi
+          </button>
+        </div>
+
+        <div id="ocr-highlighted-box" class="ocr-highlight-box"></div>
+
+        <div id="composition-edit-drawer" style="display: none; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border);">
+          <label for="ocr-composition-editor" class="workbench-label">Koreksi Teks Komposisi:</label>
+          <textarea id="ocr-composition-editor" class="raw-text-editor-box" rows="3"></textarea>
+          <div class="flex justify-end gap-2 mt-2">
+            <button type="button" class="btn btn-sm btn-secondary" id="btn-cancel-edit-composition">Batal</button>
+            <button type="button" class="btn btn-sm btn-primary" id="btn-save-edit-composition">Simpan & Periksa Ulang</button>
+          </div>
         </div>
       </div>
 
-      <!-- Card 3: Classification & Base Food Ingredients -->
-      <div class="card p-4">
-        <span class="ocr-section-title mb-2">
-          ${getIcon('bar-chart', 16)} Klasifikasi Komponen Bahan
-        </span>
-        <div class="grid grid-cols-2 gap-2 text-xs mb-3">
-          <div class="p-2.5 bg-surface-alt rounded border" style="border-color: var(--border);">
-            <div class="text-secondary font-medium">Bahan Tambahan (BTP):</div>
-            <div class="font-bold text-base text-brand mt-0.5" id="stat-btp-count">0 Bahan</div>
-          </div>
-          <div class="p-2.5 bg-surface-alt rounded border" style="border-color: var(--border);">
-            <div class="text-secondary font-medium">Bahan Pangan Alami / Dasar:</div>
-            <div class="font-bold text-base text-secondary mt-0.5" id="stat-regular-count">0 Bahan</div>
-          </div>
-        </div>
-
-        <div class="text-xs text-secondary font-medium">Bahan Alami Teridentifikasi:</div>
-        <div id="regular-ingredients-list" class="regular-chips-container">
-          <!-- Dynamically populated -->
-        </div>
-      </div>
-
-      <!-- Card 4: Collapsible Full Raw Camera OCR Dump -->
+      <!-- Raw OCR Lengkap -->
       <details class="ocr-raw-accordion" id="ocr-raw-details">
         <summary class="ocr-raw-summary">
           <div class="flex items-center gap-2">
             ${getIcon('file-text', 16)}
-            <span>Lihat Seluruh Teks Mentah Hasil Kamera (Raw OCR)</span>
+            <span>Teks Label Lengkap Hasil OCR (Edit jika ada kata terpotong)</span>
           </div>
           <span class="badge badge-neutral text-xs" id="raw-text-chars-badge">Teks Lengkap</span>
         </summary>
         <div class="ocr-raw-body">
-          <p class="text-xs text-secondary" style="line-height: 1.5;">
-            Teks di bawah adalah seluruh tulisan yang ditangkap kamera (termasuk aturan pakai, petunjuk penyimpanan, dan tabel gizi). Kamu dapat mengedit atau menganalisis ulang teks mentah jika ada bagian yang belum terbaca.
-          </p>
           <textarea id="ocr-raw-editor" class="raw-text-editor-box" rows="5"></textarea>
           <div class="flex justify-end">
             <button type="button" class="btn btn-sm btn-secondary" id="btn-reanalyze-raw">
-              ${getIcon('refresh-cw', 14)} Ekstraksi Ulang Komposisi
+              ${getIcon('refresh-cw', 14)} Periksa Ulang dari Teks Lengkap
             </button>
           </div>
         </div>
       </details>
 
-      <!-- Bottom Sticky Action -->
-      <div class="pt-2">
-        <button class="btn btn-primary btn-block btn-lg" id="btn-view-final-detail" style="font-weight: 700;">
-          ${getIcon('book-open', 20)} Lihat Hasil Analisis & Edukasi Lengkap
-        </button>
+      <!-- Disclaimer Hukum & Versi Aturan -->
+      <div class="audit-disclaimer-box">
+        <strong>Disclaimer &amp; Versi Aturan (v2026.1):</strong> Hasil pemeriksaan <strong>LabelCek</strong> merupakan alat bantu pra-verifikasi berbasis PerBPOM RI No. 31/2018 dan No. 11/2019 sebelum cetak kemasan. Laporan ini <strong>bukan</strong> pengganti verifikasi resmi Dinas Kesehatan (SPP-IRT) maupun BPOM RI.
       </div>
 
+      <!-- Simpan ke Riwayat & Cetak Laporan PDF -->
+      <div class="flex gap-2 flex-wrap pt-1 no-print">
+        <button class="btn btn-primary btn-sm" id="btn-view-final-detail">
+          ${getIcon('check', 15)} Simpan ke Riwayat Audit
+        </button>
+        <button type="button" class="btn btn-outline btn-sm" id="btn-print-audit-report">
+          ${getIcon('printer', 15)} Unduh / Cetak Laporan PDF
+        </button>
+      </div>
     </div>
   `;
 
-  // Element Selectors
+  // Selectors
   const progressCard = container.querySelector('#ocr-progress-card');
   const resultsContainer = container.querySelector('#ocr-results-container');
   const progressBarFill = container.querySelector('#ocr-progress-bar-fill');
@@ -206,13 +250,23 @@ export function renderOcrAnalysisScreen(navigateTo, data = {}) {
   const step3 = container.querySelector('#step-row-3');
   const step4 = container.querySelector('#step-row-4');
 
-  const isolatedBanner = container.querySelector('#composition-isolated-banner');
+  const categorySelect = container.querySelector('#audit-category-select');
+  const modeSelect = container.querySelector('#audit-mode-select');
+  const compOnlyHintBanner = container.querySelector('#comp-only-hint-banner');
+  const statusBanner = container.querySelector('#audit-status-banner');
+  const statusTitle = container.querySelector('#audit-status-title');
+  const statusSummary = container.querySelector('#audit-status-summary');
+  const statusCounters = container.querySelector('#audit-status-counters');
+
+  const recList = container.querySelector('#audit-recommendations-list');
+  const checklistContainer = container.querySelector('#label-checklist-container');
+  const checklistScore = container.querySelector('#label-checklist-score');
+  const allergenPill = container.querySelector('#allergen-status-pill');
+  const allergenBody = container.querySelector('#allergen-results-body');
+
   const highlightedBox = container.querySelector('#ocr-highlighted-box');
   const btpCardsList = container.querySelector('#btp-cards-list');
   const detectedCountBadge = container.querySelector('#detected-count-badge');
-  const statBtpCount = container.querySelector('#stat-btp-count');
-  const statRegularCount = container.querySelector('#stat-regular-count');
-  const regularIngredientsList = container.querySelector('#regular-ingredients-list');
   const nutritionFactsWarning = container.querySelector('#nutrition-facts-warning');
 
   const btnToggleEdit = container.querySelector('#btn-toggle-edit-composition');
@@ -225,7 +279,240 @@ export function renderOcrAnalysisScreen(navigateTo, data = {}) {
   const rawTextBadge = container.querySelector('#raw-text-chars-badge');
   const btnReanalyzeRaw = container.querySelector('#btn-reanalyze-raw');
 
-  // Toggle inline composition editor
+  function runAuditAndRender() {
+    currentAudit = auditProductLabel({
+      fullText: currentFullRawText,
+      compositionText: currentCompositionText,
+      productName,
+      foodCategoryId,
+      auditMode,
+      manualChecks,
+      dosages
+    });
+
+    if (compOnlyHintBanner) {
+      compOnlyHintBanner.style.display = currentAudit.looksLikeCompositionOnly ? 'flex' : 'none';
+    }
+
+    // Warning salah foto Tabel Nilai Gizi
+    const lower = (currentFullRawText || '').toLowerCase();
+    const isNutritionFacts = (
+      lower.includes('informasi nilai gizi') ||
+      lower.includes('nutrition facts') ||
+      (lower.includes('takaran saji') && (lower.includes('energi total') || lower.includes('lemak total')))
+    );
+    if (nutritionFactsWarning) {
+      nutritionFactsWarning.style.display = (isNutritionFacts && currentAudit.btpFindings.length === 0) ? 'flex' : 'none';
+    }
+
+    // 1. Status Banner (Hijau / Kuning / Merah)
+    statusBanner.className = `audit-status-banner audit-status-${currentAudit.overallStatus}`;
+    statusTitle.textContent = `Status ${currentAudit.overallStatus.toUpperCase()}: ${currentAudit.statusTitle}`;
+    statusSummary.textContent = currentAudit.statusSummary;
+    statusCounters.innerHTML = `
+      <span class="audit-pill audit-pill-merah">${currentAudit.counts.merah} Revisi Penting</span>
+      <span class="audit-pill audit-pill-kuning">${currentAudit.counts.kuning} Perbaikan Minor</span>
+      ${auditMode === 'composition-only'
+        ? '<span class="audit-pill audit-pill-hijau">Mode Komposisi Saja</span>'
+        : `<span class="audit-pill audit-pill-hijau">${currentAudit.counts.checklistPresent}/${currentAudit.counts.checklistTotal} Info Label</span>`
+      }
+    `;
+
+    // 2. Saran Perbaikan
+    if (currentAudit.recommendations.length === 0) {
+      recList.innerHTML = `
+        <div class="audit-rec-empty">
+          ${getIcon('shield-check', 18, '', '#176B45')}
+          <span>Tidak ada catatan perbaikan. Desain label Anda sudah memenuhi pemeriksaan dasar.</span>
+        </div>
+      `;
+    } else {
+      recList.innerHTML = currentAudit.recommendations.map((rec, idx) => `
+        <div class="audit-rec-item audit-rec-${rec.severity}">
+          <div class="audit-rec-layout">
+            <div class="audit-rec-text">
+              <div class="flex items-center gap-2 flex-wrap mb-1">
+                <span class="audit-pill audit-pill-${rec.severity}">${rec.severity === 'merah' ? 'Wajib Diperbaiki' : 'Perbaikan Minor'}</span>
+                <span class="text-xs font-bold text-secondary">${escapeHtml(rec.area)}</span>
+              </div>
+              <div class="text-sm font-bold">${escapeHtml(rec.title)}</div>
+              <p class="text-xs text-secondary mt-1">${escapeHtml(rec.action)}</p>
+            </div>
+            ${(rec.fieldId || rec.copyableText) ? `
+              <div class="audit-rec-actions">
+                ${rec.fieldId ? `
+                  <button type="button" class="btn btn-xs btn-outline mark-present-btn" data-mark-field="${rec.fieldId}" title="Tandai informasi ini sudah ada di sisi lain kemasan">
+                    ${getIcon('check', 12)} Sudah Ada di Kemasan
+                  </button>
+                ` : ''}
+                ${rec.copyableText ? `
+                  <button type="button" class="btn btn-xs btn-outline copy-fix-btn" data-copy-idx="${idx}" title="Salin teks perbaikan">
+                    ${getIcon('copy', 12)} Salin
+                  </button>
+                ` : ''}
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      recList.querySelectorAll('.mark-present-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          manualChecks[btn.dataset.markField] = true;
+          runAuditAndRender();
+          showToast('Ditandai sudah ada di kemasan.', 'success', 1600);
+        });
+      });
+
+      recList.querySelectorAll('.copy-fix-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const r = currentAudit.recommendations[parseInt(btn.dataset.copyIdx, 10)];
+          if (!r?.copyableText) return;
+          try {
+            await navigator.clipboard.writeText(r.copyableText);
+            showToast(`Disalin: "${r.copyableText}"`, 'success', 2000);
+          } catch {
+            showToast('Gagal menyalin otomatis', 'info', 1800);
+          }
+        });
+      });
+    }
+
+    // 3. Checklist Kelengkapan Label
+    checklistScore.textContent = `${currentAudit.counts.checklistPresent}/${currentAudit.counts.checklistTotal} Lengkap`;
+    checklistContainer.innerHTML = currentAudit.labelChecklist.map(item => `
+      <label class="audit-check-row">
+        <input type="checkbox" class="audit-check-input" data-field-id="${item.id}" ${item.present ? 'checked' : ''} />
+        <div class="flex-1 min-w-0">
+          <div class="text-xs font-semibold ${item.present ? 'text-primary' : 'text-danger'}">
+            ${escapeHtml(item.label)}
+            <span class="text-muted font-normal">(${item.requiredLevel === 'wajib' ? 'Wajib' : 'Dianjurkan'})</span>
+          </div>
+          ${!item.present ? `<div class="text-xs text-muted mt-0.5">${escapeHtml(item.suggestion)}</div>` : ''}
+        </div>
+      </label>
+    `).join('');
+
+    checklistContainer.querySelectorAll('.audit-check-input').forEach(chk => {
+      chk.addEventListener('change', (e) => {
+        manualChecks[chk.dataset.fieldId] = e.target.checked;
+        runAuditAndRender();
+      });
+    });
+
+    // 4. Pemeriksaan Alergen
+    const alg = currentAudit.allergenResult;
+    if (alg.detected.length === 0) {
+      allergenPill.className = 'audit-pill audit-pill-hijau';
+      allergenPill.textContent = 'Tidak Terdeteksi';
+      allergenBody.innerHTML = '<p>Tidak ditemukan bahan pemicu alergen wajib BPOM pada teks yang diperiksa.</p>';
+    } else if (alg.hasDeclarationText) {
+      allergenPill.className = 'audit-pill audit-pill-hijau';
+      allergenPill.textContent = 'Terdeklarasi';
+      allergenBody.innerHTML = `
+        <p class="mb-2">Alergen terdeteksi dan kalimat deklarasi sudah ada di label:</p>
+        <div class="flex flex-wrap gap-1 mb-2">
+          ${alg.detected.map(a => `<span class="audit-pill audit-pill-kuning">${escapeHtml(a.labelExample)}</span>`).join('')}
+        </div>
+        <div class="text-xs text-primary font-semibold">"${escapeHtml(alg.declarationSnippet)}"</div>
+      `;
+    } else {
+      allergenPill.className = 'audit-pill audit-pill-kuning';
+      allergenPill.textContent = 'Belum Ada Deklarasi';
+      allergenBody.innerHTML = `
+        <p class="mb-2">Bahan berikut berpotensi memicu alergi, namun belum ditemukan kalimat deklarasi alergen:</p>
+        <div class="flex flex-wrap gap-1 mb-2">
+          ${alg.detected.map(a => `<span class="audit-pill audit-pill-kuning">${escapeHtml(a.labelExample)} (${escapeHtml(a.matchedTerms.join(', '))})</span>`).join('')}
+        </div>
+        <p class="text-xs font-semibold text-primary">Saran: Cetak tebal bahan tersebut dan tambahkan "Mengandung alergen, lihat daftar bahan yang dicetak tebal."</p>
+      `;
+    }
+
+    // 5. Pemeriksaan BTP & BTM
+    const btpCount = currentAudit.btpFindings.length;
+    detectedCountBadge.textContent = `${btpCount} BTP Terdeteksi`;
+
+    if (btpCount === 0 && currentAudit.compAnalysis.unverifiedTerms.length === 0) {
+      btpCardsList.innerHTML = `
+        <div class="p-3 bg-surface-alt rounded text-center text-xs text-secondary border" style="border-color: var(--border);">
+          Tidak terdeteksi penggunaan BTP pada teks komposisi yang diperiksa.
+        </div>
+      `;
+    } else {
+      btpCardsList.innerHTML = currentAudit.btpFindings.map(btp => {
+        const ev = btp.evaluation;
+        const limitText = ev.maxMgPerKg === 'CPPOB' ? 'CPPOB (Secukupnya)' : `Maks ${ev.maxMgPerKg} mg/kg`;
+        const currentDose = dosages[btp.id] ?? '';
+
+        return `
+          <div class="btp-result-card">
+            <div class="btp-result-card-top">
+              <div>
+                <div class="btp-result-title">${escapeHtml(btp.formattedName)}</div>
+                <div class="btp-result-function mt-0.5">${escapeHtml(btp.insOrECode)} • Batas kategori ini: <strong>${limitText}</strong></div>
+              </div>
+              <span class="audit-pill audit-pill-${ev.status}">
+                ${ev.status === 'hijau' ? 'Sesuai' : ev.status === 'kuning' ? 'Peringatan' : 'Tidak Sesuai'}
+              </span>
+            </div>
+            <p class="text-xs text-secondary mt-1.5">${escapeHtml(ev.message)}</p>
+            ${!btp.hasGroupNaming ? `<p class="text-xs mt-1" style="color: #9A6700;">Penulisan label disarankan: <strong>${escapeHtml(btp.formattedName)}</strong></p>` : ''}
+            ${ev.maxMgPerKg !== 'CPPOB' && ev.allowed ? `
+              <div class="flex items-center gap-2 mt-2 pt-2" style="border-top: 1px dashed var(--border);">
+                <label class="text-xs text-secondary">Cek takaran pakai (mg/kg):</label>
+                <input type="number" class="workbench-input btp-dosage-input" data-btp-id="${btp.id}" value="${currentDose}" placeholder="Contoh: 200" style="width: 120px; padding: 4px 8px;" />
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      btpCardsList.querySelectorAll('.btp-dosage-input').forEach(inp => {
+        inp.addEventListener('change', (e) => {
+          dosages[inp.dataset.btpId] = e.target.value;
+          runAuditAndRender();
+        });
+      });
+
+      if (currentAudit.compAnalysis.unverifiedTerms.length > 0) {
+        btpCardsList.innerHTML += currentAudit.compAnalysis.unverifiedTerms.map(term => `
+          <div class="btp-result-card" style="border-left-color: #D4AC0D; background: #FEF9E7;">
+            <div class="btp-result-card-top">
+              <div>
+                <div class="btp-result-title" style="color: #7D6608;">Istilah Umum: "${escapeHtml(term)}"</div>
+                <div class="btp-result-function" style="color: #7D6608;">Belum mencantumkan nama jenis BTP spesifik</div>
+              </div>
+              <span class="audit-pill audit-pill-kuning">Perlu Spesifikasi</span>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    // 6. Highlighted text & raw editor
+    highlightedBox.innerHTML = currentAudit.compAnalysis.highlightedHtml || '<span class="text-muted">Tidak ada teks komposisi.</span>';
+    rawEditor.value = currentFullRawText;
+    rawTextBadge.textContent = `${currentFullRawText.length} Karakter`;
+  }
+
+  // Event Handlers
+  categorySelect.addEventListener('change', (e) => {
+    foodCategoryId = e.target.value;
+    runAuditAndRender();
+  });
+
+  modeSelect.addEventListener('change', (e) => {
+    auditMode = e.target.value;
+    runAuditAndRender();
+  });
+
+  container.querySelector('#btn-switch-comp-only')?.addEventListener('click', () => {
+    auditMode = 'composition-only';
+    if (modeSelect) modeSelect.value = 'composition-only';
+    runAuditAndRender();
+    showToast('Beralih ke Mode Komposisi Saja (fokus BTP & Alergen).', 'success', 2000);
+  });
+
   btnToggleEdit.addEventListener('click', () => {
     const isHidden = editDrawer.style.display === 'none';
     editDrawer.style.display = isHidden ? 'block' : 'none';
@@ -243,13 +530,12 @@ export function renderOcrAnalysisScreen(navigateTo, data = {}) {
     const updatedComp = compEditor.value.trim();
     if (updatedComp) {
       currentCompositionText = updatedComp;
-      updateAnalysisResult(currentCompositionText);
+      runAuditAndRender();
       editDrawer.style.display = 'none';
-      showToast('Teks komposisi berhasil diperbarui!', 'success', 2000);
+      showToast('Teks komposisi diperbarui & diperiksa ulang.', 'success', 2000);
     }
   });
 
-  // Re-extract from raw editor
   btnReanalyzeRaw.addEventListener('click', () => {
     const updatedRaw = rawEditor.value.trim();
     if (updatedRaw) {
@@ -258,120 +544,21 @@ export function renderOcrAnalysisScreen(navigateTo, data = {}) {
       currentCompositionText = extraction.compositionText;
       isCompositionExtracted = extraction.isExtracted;
       compEditor.value = currentCompositionText;
-      updateAnalysisResult(currentCompositionText);
-      showToast('Komposisi berhasil diekstraksi ulang dari teks mentah!', 'success', 2200);
+      runAuditAndRender();
+      showToast('Label diperiksa ulang dari teks lengkap!', 'success', 2200);
     }
   });
 
-  // Core update function
-  function updateAnalysisResult(text) {
-    currentAnalysis = analyzeCompositionText(text);
-
-    // Cek apakah pengguna salah memotret Informasi Nilai Gizi alih-alih Komposisi Bahan
-    const lower = (text || '').toLowerCase();
-    const isNutritionFacts = (
-      lower.includes('informasi nilai gizi') ||
-      lower.includes('nutrition facts') ||
-      (lower.includes('takaran saji') && (lower.includes('energi total') || lower.includes('lemak total'))) ||
-      (lower.includes('serving size') && lower.includes('amount per serving'))
-    );
-
-    if (nutritionFactsWarning) {
-      if (isNutritionFacts && currentAnalysis.summary.totalAdditives === 0) {
-        nutritionFactsWarning.style.display = 'flex';
-      } else {
-        nutritionFactsWarning.style.display = 'none';
-      }
-    }
-
-    if (isolatedBanner) {
-      isolatedBanner.style.display = isCompositionExtracted ? 'flex' : 'none';
-    }
-
-    // Render highlighted text
-    highlightedBox.innerHTML = currentAnalysis.highlightedHtml || '<span class="text-muted">Tidak ada teks komposisi.</span>';
-
-    // Summary counts
-    const totalBtp = currentAnalysis.summary.totalAdditives;
-    const totalRegular = currentAnalysis.summary.totalRegular;
-    detectedCountBadge.textContent = `${totalBtp} BTP Dikenali`;
-    statBtpCount.textContent = `${totalBtp} Bahan`;
-    statRegularCount.textContent = `${totalRegular} Bahan`;
-
-    // Render Structured BTP Cards List
-    if (currentAnalysis.detectedAdditives.length > 0) {
-      btpCardsList.innerHTML = currentAnalysis.detectedAdditives.map(add => `
-        <div class="btp-result-card">
-          <div class="btp-result-card-top">
-            <div>
-              <div class="btp-result-title">${escapeHtml(add.name)}</div>
-              <div class="btp-result-function mt-0.5">${escapeHtml(add.function)}</div>
-            </div>
-            <span class="badge badge-primary text-xs" style="white-space: nowrap;">
-              ${escapeHtml(add.insOrECode)}
-            </span>
-          </div>
-          <div class="btp-result-bottom">
-            <span class="btp-matched-pill">Terbaca di label: "${escapeHtml(add.matchedTerm)}"</span>
-            <span style="color: #1E824C; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
-              ${getIcon('shield-check', 14, '', '#1E824C')} Regulasi Resmi BPOM
-            </span>
-          </div>
-        </div>
-      `).join('');
-    } else {
-      btpCardsList.innerHTML = `
-        <div class="p-3 bg-surface-alt rounded text-center text-xs text-secondary border" style="border-color: var(--border);">
-          ${getIcon('check', 18, 'mx-auto mb-1 text-primary')}
-          <strong>Tidak Ditemukan BTP Berbahaya / Sintetik</strong>
-          <p class="mt-0.5 text-muted">Komposisi yang terbaca bersih dari bahan tambahan pangan dengan batasan ketat.</p>
-        </div>
-      `;
-    }
-
-    // Unverified terms alert
-    if (currentAnalysis.unverifiedTerms.length > 0) {
-      btpCardsList.innerHTML += currentAnalysis.unverifiedTerms.map(term => `
-        <div class="btp-result-card" style="border-left-color: #F39C12; background: #FEF9E7;">
-          <div class="btp-result-card-top">
-            <div>
-              <div class="btp-result-title" style="color: #7D6608;">Istilah Umum: "${escapeHtml(term)}"</div>
-              <div class="btp-result-function" style="color: #7D6608;">Perlu verifikasi jenis spesifik pada kemasan asli</div>
-            </div>
-            <span class="badge badge-warning text-xs">Perlu Verifikasi</span>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    // Regular ingredients pills
-    if (currentAnalysis.regularIngredients.length > 0) {
-      regularIngredientsList.innerHTML = currentAnalysis.regularIngredients.map(item => `
-        <span class="regular-ingredient-chip">
-          ${getIcon('check', 12)} ${escapeHtml(item)}
-        </span>
-      `).join('');
-    } else {
-      regularIngredientsList.innerHTML = `
-        <span class="text-xs text-muted">Bahan dasar pangan alami (belum terpetakan secara terpisah).</span>
-      `;
-    }
-
-    // Raw editor values
-    rawEditor.value = currentFullRawText;
-    rawTextBadge.textContent = `${currentFullRawText.length} Karakter`;
-  }
-
-  container.querySelector('#btn-rephoto-composition')?.addEventListener('click', () => {
-    navigateTo('composition');
+  container.querySelector('#btn-rephoto-composition')?.addEventListener('click', () => navigateTo('composition'));
+  container.querySelector('#btn-open-builder-from-audit')?.addEventListener('click', () => {
+    navigateTo('builder', { foodCategoryId });
   });
 
-  // Preset Animation Flow
   function runPresetAnimation(textToUse) {
     step1.classList.add('step-active');
     progressBarFill.style.width = '30%';
     progressPercentage.textContent = '30%';
-    progressTitle.textContent = 'Membaca tulisan pada foto sampel label...';
+    progressTitle.textContent = 'Membaca teks pada label...';
 
     setTimeout(() => {
       step1.classList.remove('step-active');
@@ -379,8 +566,8 @@ export function renderOcrAnalysisScreen(navigateTo, data = {}) {
       step2.classList.add('step-active');
       progressBarFill.style.width = '60%';
       progressPercentage.textContent = '60%';
-      progressTitle.textContent = 'Mengisolasi daftar komposisi dari teks kemasan...';
-    }, 400);
+      progressTitle.textContent = 'Memeriksa kelengkapan informasi wajib label...';
+    }, 300);
 
     setTimeout(() => {
       step2.classList.remove('step-active');
@@ -388,8 +575,8 @@ export function renderOcrAnalysisScreen(navigateTo, data = {}) {
       step3.classList.add('step-active');
       progressBarFill.style.width = '85%';
       progressPercentage.textContent = '85%';
-      progressTitle.textContent = 'Mencocokkan istilah dengan basis data BPOM No. 11/2019...';
-    }, 800);
+      progressTitle.textContent = 'Memeriksa kesesuaian BTP & kategori pangan...';
+    }, 600);
 
     setTimeout(() => {
       step3.classList.remove('step-active');
@@ -397,8 +584,8 @@ export function renderOcrAnalysisScreen(navigateTo, data = {}) {
       step4.classList.add('step-active');
       progressBarFill.style.width = '100%';
       progressPercentage.textContent = '100%';
-      progressTitle.textContent = 'Menyiapkan hasil edukasi...';
-    }, 1200);
+      progressTitle.textContent = 'Memeriksa alergen & menyusun saran...';
+    }, 900);
 
     setTimeout(() => {
       step4.classList.remove('step-active');
@@ -412,17 +599,15 @@ export function renderOcrAnalysisScreen(navigateTo, data = {}) {
       isCompositionExtracted = extraction.isExtracted;
 
       compEditor.value = currentCompositionText;
-      updateAnalysisResult(currentCompositionText);
-      showToast('Analisis sampel siap! Komposisi berhasil dipetakan.', 'success', 2200);
-    }, 1500);
+      runAuditAndRender();
+    }, 1150);
   }
 
-  // Real OCR Flow
   async function runRealOcr(imageSource) {
     step1.classList.add('step-active');
     progressBarFill.style.width = '15%';
     progressPercentage.textContent = '15%';
-    progressTitle.textContent = 'Memulai mesin OCR Tesseract AI...';
+    progressTitle.textContent = 'Memulai mesin OCR...';
 
     try {
       const ocrResult = await performRealOcr(imageSource, ({ status, percent }) => {
@@ -432,38 +617,10 @@ export function renderOcrAnalysisScreen(navigateTo, data = {}) {
       });
 
       const extractedRaw = (ocrResult.text || '').trim();
-
-      // Step 2: Mengisolasi komposisi
       step1.classList.remove('step-active');
       step1.classList.add('step-done');
-      step2.classList.add('step-active');
-      progressBarFill.style.width = '75%';
-      progressPercentage.textContent = '75%';
-      progressTitle.textContent = 'Mengisolasi bagian komposisi & memfilter teks bising...';
-
-      await new Promise(r => setTimeout(r, 350));
-
-      // Step 3: Mencocokkan dengan BPOM
-      step2.classList.remove('step-active');
       step2.classList.add('step-done');
-      step3.classList.add('step-active');
-      progressBarFill.style.width = '90%';
-      progressPercentage.textContent = '90%';
-      progressTitle.textContent = 'Mencocokkan istilah dengan basis regulasi BPOM No. 11/2019...';
-
-      await new Promise(r => setTimeout(r, 350));
-
-      // Step 4: Selesai
-      step3.classList.remove('step-active');
       step3.classList.add('step-done');
-      step4.classList.add('step-active');
-      progressBarFill.style.width = '100%';
-      progressPercentage.textContent = '100%';
-      progressTitle.textContent = 'Selesai! Menampilkan hasil analisis rapi...';
-
-      await new Promise(r => setTimeout(r, 300));
-
-      step4.classList.remove('step-active');
       step4.classList.add('step-done');
       progressCard.style.display = 'none';
       resultsContainer.style.display = 'flex';
@@ -473,41 +630,28 @@ export function renderOcrAnalysisScreen(navigateTo, data = {}) {
         const extraction = extractCompositionSection(currentFullRawText);
         currentCompositionText = extraction.compositionText;
         isCompositionExtracted = extraction.isExtracted;
-
         compEditor.value = currentCompositionText;
-        updateAnalysisResult(currentCompositionText);
-        showToast('Komposisi kemasan berhasil dianalisis dengan rapi!', 'success', 2500);
+        runAuditAndRender();
+        showToast('Pemeriksaan label selesai.', 'success', 2200);
       } else {
-        // Teks minim (foto gelap / blur)
-        const fallbackText = 'KOMPOSISI: ';
-        currentFullRawText = fallbackText;
-        currentCompositionText = fallbackText;
-        isCompositionExtracted = false;
-        compEditor.value = fallbackText;
-        updateAnalysisResult(fallbackText);
-        showToast('Foto kurang fokus/gelap. Silakan ketik komposisi di kolom koreksi.', 'warning', 3500);
+        currentFullRawText = 'KOMPOSISI: ';
+        currentCompositionText = 'KOMPOSISI: ';
+        compEditor.value = currentCompositionText;
+        runAuditAndRender();
+        showToast('Teks pada gambar kurang terbaca. Silakan lengkapi di kolom Teks Label Lengkap.', 'warning', 3500);
       }
     } catch (err) {
       console.error('Real OCR error:', err);
-      step1.classList.remove('step-active');
-      step1.classList.add('step-done');
-      step2.classList.add('step-done');
-      step3.classList.add('step-done');
-      step4.classList.add('step-done');
       progressCard.style.display = 'none';
       resultsContainer.style.display = 'flex';
-
-      const fallbackPrompt = 'KOMPOSISI: ';
-      currentFullRawText = fallbackPrompt;
-      currentCompositionText = fallbackPrompt;
-      isCompositionExtracted = false;
-      compEditor.value = fallbackPrompt;
-      updateAnalysisResult(fallbackPrompt);
-      showToast('Koneksi model OCR belum stabil. Silakan gunakan kolom teks untuk menginput komposisi.', 'info', 3500);
+      currentFullRawText = 'KOMPOSISI: ';
+      currentCompositionText = 'KOMPOSISI: ';
+      compEditor.value = currentCompositionText;
+      runAuditAndRender();
+      showToast('Gagal memuat OCR. Anda tetap bisa memeriksa dengan menempel teks label.', 'info', 3500);
     }
   }
 
-  // Choose execution flow
   if (data.preset) {
     runPresetAnimation(data.rawOcrText || initialRawInput);
   } else if (data.image) {
@@ -516,47 +660,42 @@ export function renderOcrAnalysisScreen(navigateTo, data = {}) {
     runPresetAnimation(initialRawInput);
   }
 
-  // Action: View Final Detail (Save History & Navigate to ProductDetail)
   container.querySelector('#btn-view-final-detail').addEventListener('click', async () => {
-    if (!currentAnalysis) {
-      currentAnalysis = analyzeCompositionText(currentCompositionText);
-    }
+    if (!currentAudit) runAuditAndRender();
 
-    const prodTitle = data.preset?.title || 'Produk Kemasan (Hasil Foto Komposisi)';
-    const detectedCount = currentAnalysis.detectedAdditives?.length || 0;
+    const prodTitle = productName || 'Label Produk UMKM';
+    const detectedCount = currentAudit.btpFindings?.length || 0;
+    const statusMap = { hijau: 'Hijau (Sesuai)', kuning: 'Kuning (Perbaikan Minor)', merah: 'Merah (Revisi Penting)' };
 
-    // Simpan ke riwayat scan
     await ScanLogService.logScan({
       productId: null,
       barcode: null,
       productName: prodTitle,
-      method: 'composition',
+      method: 'label-audit',
       additivesCount: detectedCount,
-      status: 'tersedia'
+      status: statusMap[currentAudit.overallStatus] || 'tersedia'
     });
 
     StorageService.addHistory({
       productId: null,
       barcode: null,
       name: prodTitle,
-      brand: 'Hasil Analisis Foto Label',
+      brand: statusMap[currentAudit.overallStatus] || 'Audit Label UMKM',
       image: previewImage,
       method: 'composition',
-      status: 'tersedia',
+      status: currentAudit.overallStatus,
       additivesCount: detectedCount,
-      category: 'Hasil Analisis Foto'
+      category: FOOD_CATEGORIES.find(c => c.id === foodCategoryId)?.name || 'Label UMKM'
     });
 
-    navigateTo('product-detail', {
-      isFromOcr: true,
-      customCompositionText: currentCompositionText,
-      analysis: currentAnalysis,
-      image: previewImage,
-      productTitle: prodTitle
-    });
+    showToast('Hasil pemeriksaan disimpan ke Riwayat.', 'success', 2000);
+    navigateTo('history');
   });
 
-  // Back button
+  container.querySelector('#btn-print-audit-report')?.addEventListener('click', () => {
+    window.print();
+  });
+
   container.querySelector('#ocr-back-btn').addEventListener('click', () => {
     navigateTo('composition');
   });

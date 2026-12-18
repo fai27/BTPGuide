@@ -70,7 +70,8 @@ export const StorageService = {
         localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(INITIAL_DEMO_HISTORY));
         return INITIAL_DEMO_HISTORY;
       }
-      return JSON.parse(data);
+      const parsed = JSON.parse(data);
+      return Array.isArray(parsed) ? parsed : INITIAL_DEMO_HISTORY;
     } catch (e) {
       console.warn('Gagal memuat riwayat dari localStorage:', e);
       return INITIAL_DEMO_HISTORY;

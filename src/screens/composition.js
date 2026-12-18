@@ -1,6 +1,7 @@
 // Layar E: Composition Capture / Upload Screen
 import { getIcon } from '../components/icons.js';
 import { DEMO_COMPOSITION_PRESETS } from '../data/demoScans.js';
+import { FOOD_CATEGORIES } from '../data/foodCategories.js';
 import { showToast } from '../components/toast.js';
 import { loadTesseractLibrary } from '../services/ocrService.js';
 
@@ -10,6 +11,9 @@ export function renderCompositionScreen(navigateTo, data = {}) {
 
   let selectedImage = null;
   let selectedPreset = null;
+  let selectedFoodCategory = data.foodCategoryId || 'bakeri-kue';
+  let selectedAuditMode = data.auditMode || 'full';
+  let productNameInput = data.productName || '';
 
   container.innerHTML = `
     <!-- Screen Header -->
@@ -18,8 +22,8 @@ export function renderCompositionScreen(navigateTo, data = {}) {
         ${getIcon('arrow-left', 20)}
       </button>
       <div>
-        <h2 class="text-lg font-bold">Foto Komposisi Produk</h2>
-        <p class="text-xs text-secondary">Pastikan tulisan komposisi terlihat jelas dan tidak terpotong</p>
+        <h2 class="text-lg font-bold">Upload & Periksa Label Produk</h2>
+        <p class="text-xs text-secondary">Unggah foto kemasan atau desain label untuk audit kelengkapan, BTP, dan alergen</p>
       </div>
     </div>
 
@@ -28,23 +32,49 @@ export function renderCompositionScreen(navigateTo, data = {}) {
     <input type="file" id="comp-gallery-input" accept="image/*" style="display: none;" />
 
     <div class="composition-desktop-layout">
-      <!-- Left Column: Upload / Preview & Quality Checklist -->
+      <!-- Left Column: Konteks Produk + Upload / Preview -->
       <div class="flex flex-col gap-4">
+        <!-- Konteks Produk UMKM -->
+        <div class="workbench-panel">
+          <div class="workbench-two-col">
+            <div>
+              <label for="comp-product-name" class="workbench-label">Nama Produk (Opsional)</label>
+              <input type="text" id="comp-product-name" class="workbench-input" placeholder="Misal: Roti Manis Cokelat" value="${productNameInput}" />
+            </div>
+            <div>
+              <label for="comp-food-category" class="workbench-label">Kategori Pangan</label>
+              <select id="comp-food-category" class="workbench-select">
+                ${FOOD_CATEGORIES.map(c => `
+                  <option value="${c.id}" ${c.id === selectedFoodCategory ? 'selected' : ''}>${c.code} — ${c.name}</option>
+                `).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="mt-3">
+            <label for="comp-audit-mode" class="workbench-label">Mode Pemeriksaan</label>
+            <select id="comp-audit-mode" class="workbench-select">
+              <option value="full" ${selectedAuditMode === 'full' ? 'selected' : ''}>Label Utuh (8 Info Wajib Label + BTP + Alergen)</option>
+              <option value="composition-only" ${selectedAuditMode === 'composition-only' ? 'selected' : ''}>Komposisi Saja (Khusus Foto Bagian Komposisi — BTP & Alergen)</option>
+            </select>
+          </div>
+          <p class="text-xs text-muted mt-2">Pilih <strong>Komposisi Saja</strong> jika foto yang diunggah hanya potongan daftar komposisi (tidak memuat Netto, Produsen, &amp; P-IRT).</p>
+        </div>
+
         <!-- Upload / Preview Box -->
         <div id="comp-dropzone-view" class="upload-dropzone">
           <div class="upload-icon-circle">
-            ${getIcon('camera', 28)}
+            ${getIcon('upload', 28)}
           </div>
           <div>
-            <h4 class="font-bold text-sm">Ambil Foto atau Pilih Gambar</h4>
-            <p class="text-xs text-muted mt-1">Format JPG, PNG atau WebP (maks 10 MB)</p>
+            <h4 class="font-bold text-sm">Unggah Desain atau Foto Label Produk</h4>
+            <p class="text-xs text-muted mt-1">Format JPG, PNG, atau WebP (maks 10 MB)</p>
           </div>
-          <div class="flex gap-2 mt-2">
-            <button type="button" class="btn btn-primary btn-sm" id="btn-open-camera">
-              ${getIcon('camera', 16)} Buka Kamera
+          <div class="flex gap-2 mt-2 flex-wrap justify-center">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-open-gallery">
+              ${getIcon('upload', 16)} Pilih File Desain / Galeri
             </button>
-            <button type="button" class="btn btn-outline btn-sm" id="btn-open-gallery">
-              ${getIcon('upload', 16)} Pilih dari Galeri
+            <button type="button" class="btn btn-outline btn-sm" id="btn-open-camera">
+              ${getIcon('camera', 16)} Foto dengan Kamera
             </button>
           </div>
         </div>
@@ -52,52 +82,42 @@ export function renderCompositionScreen(navigateTo, data = {}) {
         <!-- Image Preview Area (Hidden initially) -->
         <div id="comp-preview-view" style="display: none;" class="flex-col gap-3">
           <div class="preview-container">
-            <img id="comp-preview-img" src="" alt="Preview Komposisi" class="preview-image" />
+            <img id="comp-preview-img" src="" alt="Preview Label" class="preview-image" />
             <span class="badge badge-primary text-xs" style="position: absolute; top: 12px; left: 12px;" id="comp-preview-badge">
-              Foto Siap Dianalisis
+              Label Siap Diperiksa
             </span>
           </div>
 
           <div class="flex gap-2">
             <button class="btn btn-primary flex-1 btn-lg" id="btn-proceed-analysis">
-              ${getIcon('search', 20)} Analisis Komposisi
+              ${getIcon('shield-check', 20)} Mulai Pemeriksaan Label
             </button>
-            <button class="btn btn-outline" id="btn-retake-photo" title="Ambil Ulang">
-              ${getIcon('refresh-cw', 18)} Ambil Ulang
+            <button class="btn btn-outline" id="btn-retake-photo" title="Ganti Gambar">
+              ${getIcon('refresh-cw', 18)} Ganti
             </button>
           </div>
         </div>
 
-        <!-- Photo Quality Checklist -->
-        <div class="checklist-card">
-          <div class="checklist-title">
-            ${getIcon('shield-check', 18, '', '#176B45')}
-            <span>Petunjuk Pengambilan Foto yang Baik</span>
+        <!-- Input Teks Langsung (Alternatif jika belum ada gambar) -->
+        <details class="workbench-panel">
+          <summary class="text-xs font-bold text-primary cursor-pointer">Atau tempel teks label langsung tanpa foto</summary>
+          <div class="mt-2 flex flex-col gap-2">
+            <textarea id="comp-direct-text" class="raw-text-editor-box" rows="4" placeholder="Tempel seluruh teks pada label Anda (Nama produk, KOMPOSISI: ..., Berat Bersih: ..., Diproduksi oleh: ..., P-IRT: ..., Baik digunakan sebelum: ...)"></textarea>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-audit-direct-text" style="align-self: flex-end;">
+              Periksa Teks Ini
+            </button>
           </div>
-
-          <div class="checklist-item">
-            <span class="checklist-icon">${getIcon('check', 16)}</span>
-            <span>Tulisan tabel komposisi (ingredients) terlihat tajam dan tidak buram.</span>
-          </div>
-          <div class="checklist-item">
-            <span class="checklist-icon">${getIcon('check', 16)}</span>
-            <span>Pencahayaan cukup, hindari bayangan gelap atau pantulan lampu blitz berlebih.</span>
-          </div>
-          <div class="checklist-item">
-            <span class="checklist-icon">${getIcon('check', 16)}</span>
-            <span>Seluruh daftar bahan masuk ke dalam bingkai dari awal hingga akhir.</span>
-          </div>
-        </div>
+        </details>
       </div>
 
-      <!-- Right Column: Quick Test Samples for Prototype Demo -->
+      <!-- Right Column: Sampel Uji Cepat -->
       <div class="flex flex-col gap-3">
         <div class="flex items-center justify-between">
           <div>
-            <h3 class="font-bold text-base">Sampel Label Siap Uji (Preset OCR)</h3>
-            <p class="text-xs text-secondary mt-0.5">Pilih label kemasan di bawah untuk uji instan tanpa perlu memotret:</p>
+            <h3 class="font-bold text-base">Contoh Label UMKM untuk Uji Cepat</h3>
+            <p class="text-xs text-secondary mt-0.5">Pilih salah satu contoh untuk melihat hasil status Hijau, Kuning, dan Merah:</p>
           </div>
-          <span class="badge badge-primary text-xs">5 Preset</span>
+          <span class="badge badge-primary text-xs">${DEMO_COMPOSITION_PRESETS.length} Contoh</span>
         </div>
 
         <div class="presets-grid">
@@ -109,10 +129,10 @@ export function renderCompositionScreen(navigateTo, data = {}) {
                 </span>
                 <div>
                   <div class="text-sm font-semibold">${preset.title}</div>
-                  <div class="text-xs text-secondary">${preset.category} • Akurasi ~${preset.estimatedConfidence}%</div>
+                  <div class="text-xs text-secondary">${preset.category} • ${preset.imageBadge}</div>
                 </div>
               </div>
-              <span class="btn btn-sm btn-secondary">Pilih Sampel</span>
+              <span class="btn btn-sm btn-secondary">Uji Contoh</span>
             </div>
           `).join('')}
         </div>
@@ -312,13 +332,43 @@ export function renderCompositionScreen(navigateTo, data = {}) {
   // Retake photo
   container.querySelector('#btn-retake-photo').addEventListener('click', resetPreview);
 
+  const nameInputEl = container.querySelector('#comp-product-name');
+  const categorySelectEl = container.querySelector('#comp-food-category');
+  const auditModeSelectEl = container.querySelector('#comp-audit-mode');
+  const directTextEl = container.querySelector('#comp-direct-text');
+
   // Quick Preset Sample click
   container.querySelectorAll('.preset-card-item').forEach(item => {
     item.addEventListener('click', () => {
       const idx = parseInt(item.dataset.presetIdx, 10);
       const preset = DEMO_COMPOSITION_PRESETS[idx];
+      if (preset.foodCategoryId && categorySelectEl) {
+        categorySelectEl.value = preset.foodCategoryId;
+      }
+      if (auditModeSelectEl) {
+        auditModeSelectEl.value = 'full';
+      }
+      if (nameInputEl) {
+        nameInputEl.value = preset.title.replace(/\s*\(Contoh.*?\)/i, '');
+      }
       showPreview(preset.imageUrl, preset);
-      showToast(`Memuat sampel: ${preset.title}`, 'info', 1800);
+      showToast(`Memuat contoh: ${preset.title}`, 'info', 1800);
+    });
+  });
+
+  // Audit langsung dari teks yang ditempel
+  container.querySelector('#btn-audit-direct-text')?.addEventListener('click', () => {
+    const rawText = (directTextEl?.value || '').trim();
+    if (rawText.length < 5) {
+      showToast('Tempel teks label minimal 5 karakter', 'warning', 2000);
+      return;
+    }
+    navigateTo('ocr-analysis', {
+      preset: { title: (nameInputEl?.value || '').trim() || 'Label Produk UMKM' },
+      rawOcrText: rawText,
+      foodCategoryId: categorySelectEl?.value || selectedFoodCategory,
+      auditMode: auditModeSelectEl?.value || selectedAuditMode,
+      productName: (nameInputEl?.value || '').trim()
     });
   });
 
@@ -328,7 +378,10 @@ export function renderCompositionScreen(navigateTo, data = {}) {
       image: selectedImage,
       preset: selectedPreset,
       rawOcrText: selectedPreset ? selectedPreset.rawOcrText : null,
-      isCustomPhoto: !selectedPreset
+      isCustomPhoto: !selectedPreset,
+      foodCategoryId: categorySelectEl?.value || selectedFoodCategory,
+      auditMode: auditModeSelectEl?.value || selectedAuditMode,
+      productName: (nameInputEl?.value || '').trim() || selectedPreset?.title || ''
     });
   });
 

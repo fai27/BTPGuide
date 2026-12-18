@@ -6,26 +6,26 @@ export function createDesktopNavbar(currentScreen, navigateTo) {
   nav.className = 'desktop-navbar';
 
   const navLinks = [
-    { id: 'home', label: 'Beranda', icon: 'home' },
-    { id: 'scanner', label: 'Scan Barcode', icon: 'barcode' },
-    { id: 'composition', label: 'Foto Komposisi', icon: 'camera' },
-    { id: 'generator', label: 'Generator QR', icon: 'qr-code' },
-    { id: 'education', label: 'Ensiklopedia BTP', icon: 'book-open' },
+    { id: 'landing', label: 'Beranda Awal', icon: 'info' },
+    { id: 'home', label: 'Dashboard', icon: 'home' },
+    { id: 'composition', label: 'Periksa Label', icon: 'camera' },
+    { id: 'builder', label: 'Susun Komposisi', icon: 'file-text' },
+    { id: 'education', label: 'Referensi BTP', icon: 'book-open' },
     { id: 'history', label: 'Riwayat', icon: 'history' },
-    { id: 'profile', label: 'Profil', icon: 'user' }
+    { id: 'profile', label: 'Regulasi', icon: 'shield-check' }
   ];
 
   nav.innerHTML = `
     <div class="web-container">
       <div class="desktop-navbar-inner">
-        <!-- Brand / Logo (BTPGuide di pojok kiri navbar) -->
+        <!-- Brand / Logo -->
         <div class="brand-link" id="nav-brand-click">
-          <div class="brand-logo-badge" title="BTPGuide Logo">
-            ${getBrandLogo(24, '', '#FFFFFF')}
+          <div class="brand-logo-badge" title="LabelCek Logo">
+            ${getBrandLogo(40)}
           </div>
           <div class="brand-text-col">
-            <span class="brand-title">BTPGuide</span>
-            <span class="brand-slogan">Panduan Cerdas Bahan Tambahan Pangan</span>
+            <span class="brand-title">LabelCek</span>
+            <span class="brand-slogan">Pemeriksa Label & BTP UMKM Pangan</span>
           </div>
         </div>
 
@@ -42,9 +42,9 @@ export function createDesktopNavbar(currentScreen, navigateTo) {
             </button>
           `).join('')}
 
-          <button type="button" class="desktop-nav-link desktop-nav-cta" data-target="scanner">
-            ${getIcon('barcode', 16, '', '#FFFFFF')}
-            <span>Scan Sekarang</span>
+          <button type="button" class="desktop-nav-link desktop-nav-cta" data-target="composition">
+            ${getIcon('upload', 16, '', '#FFFFFF')}
+            <span>Periksa Label</span>
           </button>
         </nav>
 
@@ -61,8 +61,8 @@ export function createDesktopNavbar(currentScreen, navigateTo) {
     </div>
   `;
 
-  // Brand click
-  nav.querySelector('#nav-brand-click').addEventListener('click', () => navigateTo('home'));
+  // Brand click (klik logo BTPGuide kembali ke Landing Page utama)
+  nav.querySelector('#nav-brand-click').addEventListener('click', () => navigateTo('landing'));
 
   // Nav links click
   nav.querySelectorAll('.desktop-nav-link').forEach(btn => {
@@ -84,21 +84,21 @@ export function createBottomNavigation(currentScreen, navigateTo) {
   nav.className = 'bottom-nav';
 
   const items = [
-    { id: 'home', label: 'Beranda', icon: 'home' },
-    { id: 'education', label: 'Edukasi', icon: 'book-open' },
-    { id: 'scanner', label: 'Scan', icon: 'barcode', isCenter: true },
-    { id: 'history', label: 'Riwayat', icon: 'history' },
-    { id: 'profile', label: 'Profil', icon: 'user' }
+    { id: 'home', label: 'Dashboard', icon: 'home' },
+    { id: 'builder', label: 'Komposisi', icon: 'file-text' },
+    { id: 'composition', label: 'Periksa', icon: 'upload', isCenter: true },
+    { id: 'education', label: 'BTP', icon: 'book-open' },
+    { id: 'history', label: 'Riwayat', icon: 'history' }
   ];
 
   nav.innerHTML = items.map(item => {
     if (item.isCenter) {
       return `
-        <button class="nav-item nav-item-scan ${currentScreen === 'scanner' ? 'active' : ''}" data-nav="scanner" aria-label="Mulai Scan">
+        <button class="nav-item nav-item-scan ${currentScreen === 'composition' ? 'active' : ''}" data-nav="composition" aria-label="Periksa Label">
           <div class="scan-button-bubble">
-            ${getIcon('barcode', 26, '', '#FFFFFF')}
+            ${getIcon('upload', 24, '', '#FFFFFF')}
           </div>
-          <span>Scan</span>
+          <span>Periksa</span>
         </button>
       `;
     }
@@ -131,45 +131,43 @@ export function createWebFooter(navigateTo) {
       <div class="footer-grid">
         <div class="footer-col-brand">
           <div class="flex items-center gap-2 mb-3">
-            <span class="brand-logo-badge" style="width: 34px; height: 34px;" title="BTPGuide Logo">
-              ${getBrandLogo(20, '', '#FFFFFF')}
+            <span class="brand-logo-badge" style="width: 34px; height: 34px;" title="LabelCek Logo">
+              ${getBrandLogo(34)}
             </span>
-            <span class="text-lg font-extrabold text-white">BTPGuide</span>
+            <span class="text-lg font-extrabold text-white">LabelCek</span>
           </div>
           <p>
-            Platform edukasi kesehatan berbasis web untuk mengenali dan memahami Bahan Tambahan Pangan (BTP) pada produk makanan & minuman kemasan secara objektif, ilmiah, dan transparan.
+            Sistem Pemeriksa Label dan Bahan Tambahan Pangan (BTP) untuk membantu UMKM pangan memeriksa kelengkapan informasi wajib, kesesuaian BTP, alergen, dan penyusunan teks komposisi sebelum kemasan dicetak.
           </p>
           <p class="text-xs text-muted mt-3">
-            Landasan Regulasi: Peraturan BPOM RI No. 11 Tahun 2019 & Codex STAN 192-1995.
+            Acuan Regulasi: PerBPOM RI No. 31 Tahun 2018 & PerBPOM RI No. 11 Tahun 2019.
           </p>
         </div>
 
         <div>
-          <h4 class="footer-col-title">Navigasi Utama</h4>
+          <h4 class="footer-col-title">Fitur Utama LabelCek</h4>
           <ul class="footer-links">
-            <li><button class="footer-link-btn" data-target="home">Beranda Platform</button></li>
-            <li><button class="footer-link-btn" data-target="scanner">Pemindai Barcode (EAN-13)</button></li>
-            <li><button class="footer-link-btn" data-target="composition">Foto & OCR Komposisi</button></li>
-            <li><button class="footer-link-btn" data-target="generator">Generator QR & Barcode Uji Coba</button></li>
-            <li><button class="footer-link-btn" data-target="education">Ensiklopedia & Kamus BTP</button></li>
-            <li><button class="footer-link-btn" data-target="history">Riwayat Pemindaian</button></li>
+            <li><button class="footer-link-btn" data-target="composition">Upload & Periksa Label</button></li>
+            <li><button class="footer-link-btn" data-target="builder">Penyusunan Teks Komposisi</button></li>
+            <li><button class="footer-link-btn" data-target="education">Referensi & Batas BTP</button></li>
+            <li><button class="footer-link-btn" data-target="history">Riwayat Pemeriksaan</button></li>
+            <li><button class="footer-link-btn" data-target="scanner">Scan Barcode Produk (Pendamping)</button></li>
           </ul>
         </div>
 
         <div>
-          <h4 class="footer-col-title">Database & Arsitektur</h4>
+          <h4 class="footer-col-title">Regulasi & Referensi</h4>
           <ul class="footer-links">
-            <li><button class="footer-link-btn" data-target="profile">Arsitektur Supabase & Next.js</button></li>
-            <li><button class="footer-link-btn" data-target="education">Mitos vs Fakta BTP</button></li>
-            <li><button class="footer-link-btn" data-target="onboarding">Panduan Awal Aplikasi</button></li>
+            <li><button class="footer-link-btn" data-target="profile">Ringkasan Aturan BPOM</button></li>
+            <li><button class="footer-link-btn" data-target="landing">Halaman Awal LabelCek</button></li>
             <li><a href="https://pom.go.id" target="_blank" rel="noopener" class="footer-link-btn" style="display: flex; align-items: center; gap: 4px;">Portal Resmi BPOM RI ${getIcon('external-link', 12)}</a></li>
           </ul>
         </div>
       </div>
 
       <div class="footer-bottom-row">
-        <span>© 2024–2025 BTPGuide • Purwarupa Akademik Edukasi Pangan Terbuka</span>
-        <span>Informasi bersifat edukatif untuk literasi label makanan masyarakat.</span>
+        <span>© 2026 LabelCek • Sistem Pemeriksa Label & BTP UMKM Pangan</span>
+        <span>Referensi berbasis PerBPOM RI No. 31/2018 dan No. 11/2019.</span>
       </div>
     </div>
   `;

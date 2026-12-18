@@ -341,7 +341,7 @@ export function renderProductDetailScreen(navigateTo, data = {}) {
 
   // Copy share info
   container.querySelector('#detail-share-btn').addEventListener('click', () => {
-    const textToCopy = `${productTitle} (${brandName}) - Ditemukan ${additivesList.length} BTP melalui aplikasi KenaliBTP.`;
+    const textToCopy = `${productTitle} (${brandName}) - Ditemukan ${additivesList.length} BTP melalui aplikasi LabelCek.`;
     navigator.clipboard?.writeText(textToCopy);
     showToast('Ringkasan produk disalin ke clipboard!', 'info', 2000);
   });

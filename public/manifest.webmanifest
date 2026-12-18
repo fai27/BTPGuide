@@ -1,0 +1,11 @@
+{
+  "name": "LabelCek - Sistem Pemeriksa Label dan BTP untuk UMKM Pangan",
+  "short_name": "LabelCek",
+  "start_url": "/#landing",
+  "display": "standalone",
+  "background_color": "#F7FAF8",
+  "theme_color": "#176B45",
+  "icons": [
+    { "src": "/logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

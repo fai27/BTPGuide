@@ -109,11 +109,11 @@ Untuk memverifikasi algoritma isolasi teks komposisi pada [`src/services/ocrMatc
   - Jika mengakses dari HP melalui IP lokal (misal: `http://192.168.1.5:5173/`):
     - Pada Google Chrome di HP: Buka `chrome://flags/#unsafely-treat-insecure-origin-as-secure`.
     - Tambahkan URL IP tersebut lalu pilih *Enabled* dan restart Chrome.
-    - Atau gunakan tunneling gratis seperti **ngrok** / **Cloudflare Tunnel**:
+    - Atau gunakan deployment **Vercel** resmi (Sangat Disarankan, Gratis & Permanen HTTPS):
       ```bash
-      npx ngrok http 5173
+      npx vercel --prod
       ```
-      Lalu buka tautan HTTPS aman yang diberikan ngrok di HP Anda.
+      Vercel menyediakan tautan HTTPS permanen gratis (cth: `https://btpguide.vercel.app`) sehingga kamera HP dapat langsung digunakan tanpa kendala izin keamanan atau batas waktu sesi.
 
 #### 2. Tulisan Berwarna Abu Terlalu Samar
 - Seluruh variabel warna teks telah diatur di [`src/styles/variables.css`](file:///d:/Kuliah/Semester%205/Tekno/Project/BTPGuide/src/styles/variables.css).

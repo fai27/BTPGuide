@@ -14,7 +14,7 @@ export function openBtpDetailModal(btp, onNavigateFull = null) {
       <!-- Modal Header -->
       <div class="modal-header">
         <div class="modal-title-group">
-          <div class="brand-logo-badge" style="width: 38px; height: 38px;" title="BTPGuide Logo">
+          <div class="brand-logo-badge" style="width: 38px; height: 38px;" title="LabelCek Logo">
             ${getBrandLogo(22, '', '#FFFFFF')}
           </div>
           <div>

@@ -42,49 +42,23 @@ export function renderHistoryScreen(navigateTo) {
         return;
       }
 
-      const barcodeRatio = totalCount > 0 ? Math.round(((stats.barcodeScans || allHistory.filter(h => h.method === 'barcode').length) / totalCount) * 100) : 0;
-      const compRatio = 100 - barcodeRatio;
+      const labelCount = allHistory.filter(h => h.method !== 'barcode').length;
+      const barcodeCount = allHistory.filter(h => h.method === 'barcode').length;
 
       statsContainer.innerHTML = `
-        <div class="card p-4 bg-gradient-to-r from-primary-light/40 to-surface border border-primary/20">
-          <div class="flex items-center justify-between mb-3">
-            <div class="flex items-center gap-2">
-              <span class="text-primary">${getIcon('trending-up', 20)}</span>
-              <h3 class="font-bold text-sm text-text-primary">Analisis Tren Pemindaian</h3>
-            </div>
-            <span class="badge badge-primary text-xs">Riwayat Pindai (BaaS)</span>
+        <div class="history-summary-grid">
+          <div class="history-stat-box">
+            <div class="history-stat-val">${totalCount}</div>
+            <div class="history-stat-lbl">Total Pemeriksaan</div>
           </div>
-
-          <div class="grid grid-cols-3 gap-2 mb-3">
-            <div class="p-2.5 bg-surface rounded-lg border border-border text-center">
-              <div class="text-lg font-bold text-primary">${totalCount}</div>
-              <div class="text-[11px] text-muted">Total Scan</div>
-            </div>
-            <div class="p-2.5 bg-surface rounded-lg border border-border text-center">
-              <div class="text-lg font-bold text-text-primary">${barcodeRatio}%</div>
-              <div class="text-[11px] text-muted">Barcode EAN</div>
-            </div>
-            <div class="p-2.5 bg-surface rounded-lg border border-border text-center">
-              <div class="text-lg font-bold text-text-primary">${compRatio}%</div>
-              <div class="text-[11px] text-muted">Foto Label</div>
-            </div>
+          <div class="history-stat-box">
+            <div class="history-stat-val">${labelCount}</div>
+            <div class="history-stat-lbl">Audit Label UMKM</div>
           </div>
-
-          ${stats.topProducts && stats.topProducts.length > 0 ? `
-            <div class="text-xs">
-              <div class="font-medium text-secondary mb-1.5 flex items-center gap-1">
-                ${getIcon('barcode', 13)} Produk Paling Sering Diperiksa:
-              </div>
-              <div class="flex flex-wrap gap-1.5">
-                ${stats.topProducts.map(p => `
-                  <span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-surface border border-border text-xs text-text-primary">
-                    <span>${p.name}</span>
-                    <span class="badge badge-primary text-[10px] py-0 px-1 font-bold">${p.count}x</span>
-                  </span>
-                `).join('')}
-              </div>
-            </div>
-          ` : ''}
+          <div class="history-stat-box">
+            <div class="history-stat-val">${barcodeCount}</div>
+            <div class="history-stat-lbl">Scan Barcode</div>
+          </div>
         </div>
       `;
     } catch (e) {
@@ -122,6 +96,8 @@ export function renderHistoryScreen(navigateTo) {
       const timeFormatted = formatTimeAgo(item.timestamp);
       const isBarcode = item.method === 'barcode';
       const isNotFound = !item.productId && item.status === 'perlu-verifikasi';
+      const hasTrafficStatus = ['hijau', 'kuning', 'merah'].includes(item.status);
+      const statusLabelMap = { hijau: 'Status Hijau', kuning: 'Status Kuning', merah: 'Status Merah' };
 
       return `
         <div class="history-item-card" data-history-id="${item.id}" data-product-id="${item.productId || ''}" data-barcode="${item.barcode || ''}">
@@ -129,16 +105,17 @@ export function renderHistoryScreen(navigateTo) {
             <img src="${item.image}" alt="${item.name}" class="history-thumb" />
           ` : `
             <div class="history-thumb" style="${isNotFound ? 'background: #FFF3E0; color: #E65100;' : ''}">
-              ${getIcon(isBarcode ? 'barcode' : 'camera', 22)}
+              ${getIcon(isBarcode ? 'barcode' : 'file-text', 22)}
             </div>
           `}
 
           <div class="history-details">
             <h4 class="history-title">${item.name}</h4>
             <div class="history-meta">
-              <span class="badge ${isBarcode ? 'badge-primary' : 'badge-neutral'} text-xs">
-                ${isBarcode ? 'Barcode' : 'Foto Komposisi'}
-              </span>
+              ${hasTrafficStatus
+                ? `<span class="audit-pill audit-pill-${item.status}">${statusLabelMap[item.status]}</span>`
+                : `<span class="badge ${isBarcode ? 'badge-primary' : 'badge-neutral'} text-xs">${isBarcode ? 'Barcode' : 'Audit Label'}</span>`
+              }
               <span>${timeFormatted}</span>
             </div>
           </div>
@@ -189,15 +166,15 @@ export function renderHistoryScreen(navigateTo) {
     <!-- Header -->
     <div class="flex items-center justify-between">
       <div>
-        <h2 class="text-xl font-bold">Riwayat Pemindaian</h2>
-        <p class="text-xs text-secondary">Daftar produk yang pernah kamu periksa & analisis tren pemakaian</p>
+        <h2 class="text-xl font-bold">Riwayat Pemeriksaan</h2>
+        <p class="text-xs text-secondary">Daftar label UMKM dan produk yang pernah Anda periksa</p>
       </div>
       <button class="header-action-btn" id="history-clear-all-btn" title="Hapus Semua Riwayat">
         ${getIcon('trash-2', 18)}
       </button>
     </div>
 
-    <!-- Trend Analytics Widget (Riwayat Pindai & Tren) -->
+    <!-- Summary Metrics -->
     <div id="history-trend-analytics"></div>
 
     <!-- Search in History -->
@@ -207,15 +184,15 @@ export function renderHistoryScreen(navigateTo) {
         type="text" 
         class="search-input" 
         id="history-search-input" 
-        placeholder="Cari dalam riwayat..." 
+        placeholder="Cari nama produk..." 
       />
     </div>
 
     <!-- Filter Tabs -->
     <div class="flex gap-2">
       <button class="filter-tab active" data-filter="all">Semua</button>
+      <button class="filter-tab" data-filter="composition">Audit Label</button>
       <button class="filter-tab" data-filter="barcode">Barcode</button>
-      <button class="filter-tab" data-filter="composition">Foto Komposisi</button>
     </div>
 
     <!-- Items List -->
