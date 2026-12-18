@@ -313,6 +313,153 @@ export function openProductCatalogModal(navigateTo) {
   setTimeout(() => searchInput?.focus(), 150);
 }
 
+/**
+ * Modal Pemesanan Layanan LabelCek (Layanan Manual, Review Ahli, Paket Pendamping)
+ */
+export function openServiceOrderModal({
+  defaultPackage = 'manual-check',
+  productName = '',
+  auditStatus = ''
+} = {}) {
+  let modalOverlay = document.getElementById('service-order-modal');
+  if (modalOverlay) modalOverlay.remove();
+
+  modalOverlay = document.createElement('div');
+  modalOverlay.id = 'service-order-modal';
+  modalOverlay.className = 'modal-overlay';
+
+  const statusNote = auditStatus
+    ? `Status audit saat ini: ${auditStatus.toUpperCase()}`
+    : 'Pra-verifikasi sebelum cetak kemasan / pengajuan P-IRT';
+
+  modalOverlay.innerHTML = `
+    <div class="modal-card" style="max-width: 500px;">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-header-icon">${getIcon('shield-check', 22, '', '#176B45')}</span>
+          <div>
+            <h3 class="modal-title">Pesan Layanan LabelCek</h3>
+            <p class="modal-subtitle">${escapeHtml(statusNote)}</p>
+          </div>
+        </div>
+        <button class="modal-close-btn" id="order-modal-close-btn" aria-label="Tutup">
+          ${getIcon('x', 20)}
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <form id="service-order-form" class="flex flex-col gap-3">
+          <div class="form-group">
+            <label for="order-package-select" class="form-label">Pilih Paket Layanan</label>
+            <select id="order-package-select" class="form-input">
+              <option value="manual-check" ${defaultPackage === 'manual-check' ? 'selected' : ''}>Cek &amp; Perbaikan Manual (Rp50.000 - Rp150.000 / produk)</option>
+              <option value="expert-review" ${defaultPackage === 'expert-review' ? 'selected' : ''}>Review Ahli Pangan + Desain Ulang Label (Layanan Tambahan)</option>
+              <option value="companion-license" ${defaultPackage === 'companion-license' ? 'selected' : ''}>Paket Pendamping Inkubator / PLUT / Dinas (Lisensi Binaan)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="order-umkm-name" class="form-label">Nama Usaha / Instansi Pendamping</label>
+            <input type="text" id="order-umkm-name" class="form-input" placeholder="Contoh: Keripik Tempe Bu Sari / PLUT KUMKM" required />
+          </div>
+
+          <div class="form-group">
+            <label for="order-product-name" class="form-label">Nama Produk / Jumlah UMKM Binaan</label>
+            <input type="text" id="order-product-name" class="form-input" value="${escapeHtml(productName)}" placeholder="Contoh: Sambal Bawang 150g (atau 15 UMKM binaan)" required />
+          </div>
+
+          <div class="form-group">
+            <label for="order-whatsapp" class="form-label">Nomor WhatsApp Aktif</label>
+            <input type="tel" id="order-whatsapp" class="form-input" placeholder="Contoh: 081234567890" required />
+          </div>
+
+          <div class="form-group">
+            <label for="order-notes" class="form-label">Catatan Tambahan (Opsional)</label>
+            <textarea id="order-notes" class="form-input" rows="2" placeholder="Misal: Mau ajukan SPP-IRT minggu depan, butuh cek ulang pengawet &amp; format komposisi."></textarea>
+          </div>
+
+          <div id="order-success-box" style="display:none; background:#EBF7F0; border:1px solid #B7E4C7; border-radius:8px; padding:12px; font-size:0.82rem; color:#1B4332;"></div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" id="order-cancel-btn">Tutup</button>
+            <button type="submit" class="btn btn-primary" id="order-submit-btn">
+              ${getIcon('check', 16)} Kirim Permintaan Layanan
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(modalOverlay);
+
+  const closeModal = () => {
+    modalOverlay.classList.remove('modal-active');
+    setTimeout(() => modalOverlay.remove(), 250);
+  };
+
+  modalOverlay.querySelector('#order-modal-close-btn').addEventListener('click', closeModal);
+  modalOverlay.querySelector('#order-cancel-btn').addEventListener('click', closeModal);
+  modalOverlay.addEventListener('click', (e) => {
+    if (e.target === modalOverlay) closeModal();
+  });
+
+  modalOverlay.querySelector('#service-order-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pkg = modalOverlay.querySelector('#order-package-select').value;
+    const umkm = modalOverlay.querySelector('#order-umkm-name').value.trim();
+    const prod = modalOverlay.querySelector('#order-product-name').value.trim();
+    const wa = modalOverlay.querySelector('#order-whatsapp').value.trim();
+    const notes = modalOverlay.querySelector('#order-notes').value.trim();
+
+    const pkgLabels = {
+      'manual-check': 'Cek & Perbaikan Manual (Rp50rb-150rb/produk)',
+      'expert-review': 'Review Ahli Pangan + Desain Ulang Label',
+      'companion-license': 'Paket Pendamping Inkubator / PLUT / Dinas'
+    };
+
+    const orderRecord = {
+      id: `ord_${Date.now()}`,
+      package: pkg,
+      packageLabel: pkgLabels[pkg] || pkg,
+      umkm,
+      product: prod,
+      whatsapp: wa,
+      notes,
+      auditStatus: auditStatus || 'belum-audit',
+      createdAt: new Date().toISOString()
+    };
+
+    try {
+      const existing = JSON.parse(localStorage.getItem('labelcek_service_orders') || '[]');
+      existing.unshift(orderRecord);
+      localStorage.setItem('labelcek_service_orders', JSON.stringify(existing.slice(0, 30)));
+    } catch { /* ignore storage quota */ }
+
+    const summaryText = `Halo Tim LabelCek, saya ingin memesan *${orderRecord.packageLabel}*.\n- Usaha/Instansi: ${umkm}\n- Produk/Binaan: ${prod}\n- WA: ${wa}${auditStatus ? `\n- Status Audit Awal: ${auditStatus.toUpperCase()}` : ''}${notes ? `\n- Catatan: ${notes}` : ''}`;
+
+    try {
+      await navigator.clipboard.writeText(summaryText);
+    } catch { /* ignore clipboard */ }
+
+    const successBox = modalOverlay.querySelector('#order-success-box');
+    const submitBtn = modalOverlay.querySelector('#order-submit-btn');
+    if (successBox) {
+      successBox.style.display = 'block';
+      successBox.innerHTML = `
+        <strong>Permintaan berhasil dicatat!</strong><br/>
+        Ringkasan pesanan telah disalin ke clipboard agar bisa langsung Anda kirim ke tim LabelCek / pendamping.
+      `;
+    }
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Permintaan Tercatat';
+    }
+  });
+
+  requestAnimationFrame(() => modalOverlay.classList.add('modal-active'));
+}
+
 function escapeHtml(text) {
   return text
     .replace(/&/g, '&amp;')

@@ -1,8 +1,8 @@
-# BTPGuide - Panduan Cerdas Bahan Tambahan Pangan (BTP)
+# LabelCek (by BTPGuide) — Pemeriksa Label & BTP untuk UMKM Pangan
 
-> **"Kenali isi makananmu, pilih dengan lebih bijak."**
+> **"Pastikan label Anda lolos sebelum dicetak."**
 
-Aplikasi web modern berbasis arsitektur **Next.js ready**, **Supabase (PostgreSQL BaaS)**, dan **html5-qrcode** untuk membantu masyarakat awam dan civitas akademika mengenali serta memahami **Bahan Tambahan Pangan (BTP)** pada produk makanan dan minuman kemasan melalui pemindaian barcode (EAN-13) atau pemindaian foto label komposisi (OCR) sesuai aturan resmi **BPOM RI No. 11 Tahun 2019** dan **Codex Alimentarius CXS 192-1995**.
+Aplikasi web berbasis **Vanilla ES6 Modules + Vite**, **Tesseract.js (OCR client-side)**, dan **html5-qrcode** untuk membantu pelaku **UMKM pangan** memeriksa kelengkapan label kemasan, kesesuaian Bahan Tambahan Pangan (BTP) per kategori pangan, deklarasi alergen, serta menyusun teks komposisi sesuai **PerBPOM RI No. 31 Tahun 2018** dan **PerBPOM RI No. 11 Tahun 2019**. Fitur kamus BTP & scan barcode BTPGuide tetap tersedia sebagai sarana edukasi dan akuisisi pengguna.
 
 ---
 
@@ -109,7 +109,7 @@ npm run sync:data
 
 ### 8. Ensiklopedia & Kamus BTP Lengkap
 - Profil mendalam tiap BTP.
-- 7 Kategori utama BTP BPOM: *Pengawet, Pewarna, Pemanis, Penguat Rasa, Pengatur Keasaman, Pengemulsi & Penstabil, Antioksidan, Perisa Pangan*.
+- 8 Kategori utama BTP BPOM: *Pengawet, Pewarna, Pemanis, Penguat Rasa, Pengatur Keasaman, Pengemulsi & Penstabil, Antioksidan, Perisa Pangan*.
 - **Mitos atau Fakta Pangan**: Kartu interaktif buka-tutup untuk meluruskan miskonsepsi seputar MSG, pemanis buatan, pewarna sintetis, dan kode E.
 - **Kamus BTP**: Pencarian langsung nama bahan atau kode INS.
 
@@ -189,7 +189,7 @@ BTPGuide/
 │   ├── data/
 │   │   ├── products.js          # 30+ sampel produk Indonesia & barcode EAN-13
 │   │   ├── additives.js         # Kamus 25+ BTP resmi BPOM & detail ilmiah
-│   │   ├── categories.js        # 7 golongan teknologi pangan BPOM
+│   │   ├── categories.js        # 8 golongan teknologi pangan BPOM
 │   │   ├── myths.js             # Edukasi Mitos vs Fakta
 │   │   └── demoScans.js         # Preset label komposisi untuk uji OCR
 │   ├── services/

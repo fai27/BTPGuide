@@ -68,7 +68,7 @@ export function renderEducationScreen(navigateTo, data = {}) {
       <div class="section-header">
         <div>
           <h3 class="section-title">Kategori Golongan BTP (BPOM)</h3>
-          <p class="text-xs text-secondary mt-0.5">7 Golongan fungsi teknologi pangan utama</p>
+          <p class="text-xs text-secondary mt-0.5">8 Golongan fungsi teknologi pangan utama</p>
         </div>
         <span class="text-xs text-muted">Berdasarkan BPOM No. 11/2019</span>
       </div>

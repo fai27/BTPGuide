@@ -6,6 +6,7 @@ import { showToast } from '../components/toast.js';
 import { StorageService } from '../services/storage.js';
 import { ScanLogService } from '../services/api/scanLogService.js';
 import { performRealOcr } from '../services/ocrService.js';
+import { openServiceOrderModal } from '../components/modal.js';
 
 export function renderOcrAnalysisScreen(navigateTo, data = {}) {
   const container = document.createElement('div');
@@ -226,13 +227,16 @@ export function renderOcrAnalysisScreen(navigateTo, data = {}) {
         <strong>Disclaimer &amp; Versi Aturan (v2026.1):</strong> Hasil pemeriksaan <strong>LabelCek</strong> merupakan alat bantu pra-verifikasi berbasis PerBPOM RI No. 31/2018 dan No. 11/2019 sebelum cetak kemasan. Laporan ini <strong>bukan</strong> pengganti verifikasi resmi Dinas Kesehatan (SPP-IRT) maupun BPOM RI.
       </div>
 
-      <!-- Simpan ke Riwayat & Cetak Laporan PDF -->
+      <!-- Simpan ke Riwayat, Cetak Laporan PDF, & Review Ahli -->
       <div class="flex gap-2 flex-wrap pt-1 no-print">
         <button class="btn btn-primary btn-sm" id="btn-view-final-detail">
           ${getIcon('check', 15)} Simpan ke Riwayat Audit
         </button>
         <button type="button" class="btn btn-outline btn-sm" id="btn-print-audit-report">
           ${getIcon('printer', 15)} Unduh / Cetak Laporan PDF
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-order-expert-review">
+          ${getIcon('shield-check', 15)} Minta Review Ahli / Cek Manual
         </button>
       </div>
     </div>
@@ -458,9 +462,12 @@ export function renderOcrAnalysisScreen(navigateTo, data = {}) {
             <p class="text-xs text-secondary mt-1.5">${escapeHtml(ev.message)}</p>
             ${!btp.hasGroupNaming ? `<p class="text-xs mt-1" style="color: #9A6700;">Penulisan label disarankan: <strong>${escapeHtml(btp.formattedName)}</strong></p>` : ''}
             ${ev.maxMgPerKg !== 'CPPOB' && ev.allowed ? `
-              <div class="flex items-center gap-2 mt-2 pt-2" style="border-top: 1px dashed var(--border);">
-                <label class="text-xs text-secondary">Cek takaran pakai (mg/kg):</label>
-                <input type="number" class="workbench-input btp-dosage-input" data-btp-id="${btp.id}" value="${currentDose}" placeholder="Contoh: 200" style="width: 120px; padding: 4px 8px;" />
+              <div class="mt-2 pt-2" style="border-top: 1px dashed var(--border);">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <label class="text-xs text-secondary">Cek takaran pakai (mg/kg):</label>
+                  <input type="number" class="workbench-input btp-dosage-input" data-btp-id="${btp.id}" value="${currentDose}" placeholder="Contoh: 200" style="width: 120px; padding: 4px 8px;" />
+                </div>
+                <div class="text-xs text-muted mt-1">Panduan UMKM: 1 gram per 1 kg adonan = 1.000 mg/kg.</div>
               </div>
             ` : ''}
           </div>
@@ -694,6 +701,14 @@ export function renderOcrAnalysisScreen(navigateTo, data = {}) {
 
   container.querySelector('#btn-print-audit-report')?.addEventListener('click', () => {
     window.print();
+  });
+
+  container.querySelector('#btn-order-expert-review')?.addEventListener('click', () => {
+    openServiceOrderModal({
+      defaultPackage: currentAudit?.overallStatus === 'hijau' ? 'expert-review' : 'manual-check',
+      productName: productName || 'Label Produk UMKM',
+      auditStatus: currentAudit?.overallStatus || ''
+    });
   });
 
   container.querySelector('#ocr-back-btn').addEventListener('click', () => {

@@ -4,6 +4,7 @@ import { getIcon, getBrandLogo } from '../components/icons.js';
 import { DEMO_COMPOSITION_PRESETS } from '../data/demoScans.js';
 import { auditProductLabel } from '../services/labelAuditor.js';
 import { StorageService } from '../services/storage.js';
+import { openServiceOrderModal } from '../components/modal.js';
 
 export function renderLandingScreen(navigateTo) {
   const container = document.createElement('div');
@@ -134,7 +135,56 @@ export function renderLandingScreen(navigateTo) {
       </div>
     </section>
 
-    <!-- 3. ACUAN REGULASI -->
+    <!-- 3. PAKET LAYANAN & MODEL KOMERSIALISASI -->
+    <section class="lc-pricing-section" id="lc-pricing-section">
+      <div class="lc-section-head">
+        <h2 class="lc-section-title">Pilih Layanan Sesuai Kebutuhan UMKM</h2>
+        <p class="lc-section-desc">Mulai dari pemeriksaan mandiri gratis di browser hingga pendampingan penuh sebelum cetak kemasan dan pengajuan SPP-IRT.</p>
+      </div>
+
+      <div class="lc-pricing-grid">
+        <div class="lc-pricing-card">
+          <div class="lc-pricing-tier">Uji Coba Mandiri</div>
+          <div class="lc-pricing-price">Gratis</div>
+          <p class="lc-pricing-desc">Untuk UMKM yang ingin cek cepat kelengkapan label, BTP, dan alergen langsung di browser.</p>
+          <ul class="lc-pricing-list">
+            <li>Cek 8 elemen wajib label pangan</li>
+            <li>Deteksi BTP &amp; batas maksimum kategori</li>
+            <li>Penyusun teks komposisi otomatis</li>
+            <li>Laporan siap cetak PDF</li>
+          </ul>
+          <button type="button" class="btn btn-outline btn-sm w-full" id="lc-plan-free">Coba Cek Mandiri</button>
+        </div>
+
+        <div class="lc-pricing-card featured">
+          <div class="lc-pricing-badge">Paling Diminati UMKM</div>
+          <div class="lc-pricing-tier">Cek &amp; Perbaikan Manual</div>
+          <div class="lc-pricing-price">Rp50rb – 150rb <span>/ produk</span></div>
+          <p class="lc-pricing-desc">Dibantu langsung oleh tim LabelCek agar rancangan label siap lolos verifikasi pertama SPP-IRT atau ritel.</p>
+          <ul class="lc-pricing-list">
+            <li>Pemeriksaan menyeluruh foto/desain kemasan</li>
+            <li>Perbaikan teks komposisi &amp; penamaan BTP</li>
+            <li>Laporan PDF Hijau/Kuning/Merah tervalidasi</li>
+            <li>Konsultasi revisi sebelum cetak kemasan</li>
+          </ul>
+          <button type="button" class="btn btn-primary btn-sm w-full" id="lc-plan-manual">Pesan Cek Manual</button>
+        </div>
+
+        <div class="lc-pricing-card">
+          <div class="lc-pricing-tier">Paket Pendamping</div>
+          <div class="lc-pricing-price">Lisensi Binaan</div>
+          <p class="lc-pricing-desc">Untuk Inkubator, PLUT, Dinas Koperasi/UMKM, maupun program CSR yang membina banyak UMKM.</p>
+          <ul class="lc-pricing-list">
+            <li>Dasbor pantau status banyak UMKM binaan</li>
+            <li>Rekap kesiapan Hijau/Kuning/Merah</li>
+            <li>Opsi tambahan review ahli pangan &amp; desain ulang</li>
+          </ul>
+          <button type="button" class="btn btn-outline btn-sm w-full" id="lc-plan-companion">Ajukan Paket Pendamping</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. ACUAN REGULASI -->
     <section class="lc-reg-strip">
       <div class="lc-reg-item">
         <strong>PerBPOM RI No. 31 Tahun 2018</strong>
@@ -236,6 +286,19 @@ export function renderLandingScreen(navigateTo) {
   container.querySelector('#lc-cta-home')?.addEventListener('click', () => {
     StorageService.setOnboardingSeen(true);
     navigateTo('home');
+  });
+
+  container.querySelector('#lc-plan-free')?.addEventListener('click', () => {
+    StorageService.setOnboardingSeen(true);
+    navigateTo('composition');
+  });
+
+  container.querySelector('#lc-plan-manual')?.addEventListener('click', () => {
+    openServiceOrderModal({ defaultPackage: 'manual-check' });
+  });
+
+  container.querySelector('#lc-plan-companion')?.addEventListener('click', () => {
+    openServiceOrderModal({ defaultPackage: 'companion-license' });
   });
 
   return container;

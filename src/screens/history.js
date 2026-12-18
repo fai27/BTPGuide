@@ -2,7 +2,7 @@
 import { getIcon } from '../components/icons.js';
 import { StorageService } from '../services/storage.js';
 import { ScanLogService } from '../services/api/scanLogService.js';
-import { openConfirmModal } from '../components/modal.js';
+import { openConfirmModal, openServiceOrderModal } from '../components/modal.js';
 import { showToast } from '../components/toast.js';
 
 export function renderHistoryScreen(navigateTo) {
@@ -11,6 +11,7 @@ export function renderHistoryScreen(navigateTo) {
 
   let currentFilter = 'all'; // 'all' | 'barcode' | 'composition'
   let searchQuery = '';
+  let viewMode = 'personal'; // 'personal' | 'companion'
 
   function getFilteredHistory() {
     let items = StorageService.getHistory();
@@ -164,39 +165,50 @@ export function renderHistoryScreen(navigateTo) {
 
   container.innerHTML = `
     <!-- Header -->
-    <div class="flex items-center justify-between">
+    <div class="flex items-center justify-between gap-2 flex-wrap">
       <div>
-        <h2 class="text-xl font-bold">Riwayat Pemeriksaan</h2>
-        <p class="text-xs text-secondary">Daftar label UMKM dan produk yang pernah Anda periksa</p>
+        <h2 class="text-xl font-bold">Riwayat &amp; Dasbor Pendamping</h2>
+        <p class="text-xs text-secondary">Pantau hasil audit label UMKM maupun rekap pembinaan (Inkubator/PLUT/Dinas)</p>
       </div>
-      <button class="header-action-btn" id="history-clear-all-btn" title="Hapus Semua Riwayat">
-        ${getIcon('trash-2', 18)}
-      </button>
+      <div class="flex items-center gap-2">
+        <div class="lc-preview-tabs" id="history-mode-tabs">
+          <button type="button" class="lc-tab active" data-mode="personal">Riwayat Saya</button>
+          <button type="button" class="lc-tab" data-mode="companion">Dasbor Pendamping</button>
+        </div>
+        <button class="header-action-btn" id="history-clear-all-btn" title="Hapus Semua Riwayat">
+          ${getIcon('trash-2', 18)}
+        </button>
+      </div>
     </div>
 
-    <!-- Summary Metrics -->
-    <div id="history-trend-analytics"></div>
+    <!-- Companion Dashboard Panel (Hidden by default) -->
+    <div id="companion-dashboard-panel" style="display: none;" class="flex flex-col gap-3"></div>
 
-    <!-- Search in History -->
-    <div class="search-container">
-      <span class="search-icon-pos">${getIcon('search', 18)}</span>
-      <input 
-        type="text" 
-        class="search-input" 
-        id="history-search-input" 
-        placeholder="Cari nama produk..." 
-      />
+    <div id="personal-history-panel" class="flex flex-col gap-3">
+      <!-- Summary Metrics -->
+      <div id="history-trend-analytics"></div>
+
+      <!-- Search in History -->
+      <div class="search-container">
+        <span class="search-icon-pos">${getIcon('search', 18)}</span>
+        <input 
+          type="text" 
+          class="search-input" 
+          id="history-search-input" 
+          placeholder="Cari nama produk..." 
+        />
+      </div>
+
+      <!-- Filter Tabs -->
+      <div class="flex gap-2">
+        <button class="filter-tab active" data-filter="all">Semua</button>
+        <button class="filter-tab" data-filter="composition">Audit Label</button>
+        <button class="filter-tab" data-filter="barcode">Barcode</button>
+      </div>
+
+      <!-- Items List -->
+      <div class="flex flex-col gap-2" id="history-items-list"></div>
     </div>
-
-    <!-- Filter Tabs -->
-    <div class="flex gap-2">
-      <button class="filter-tab active" data-filter="all">Semua</button>
-      <button class="filter-tab" data-filter="composition">Audit Label</button>
-      <button class="filter-tab" data-filter="barcode">Barcode</button>
-    </div>
-
-    <!-- Items List -->
-    <div class="flex flex-col gap-2" id="history-items-list"></div>
   `;
 
   // Search input handler
@@ -229,6 +241,94 @@ export function renderHistoryScreen(navigateTo) {
         showToast('Seluruh riwayat berhasil dikosongkan', 'success', 2000);
         renderList();
         renderTrendStats();
+      }
+    });
+  });
+
+  // Mode toggle (Riwayat Saya vs Dasbor Pendamping)
+  function renderCompanionDashboard() {
+    const panel = container.querySelector('#companion-dashboard-panel');
+    if (!panel) return;
+
+    const allAudits = StorageService.getHistory().filter(h => h.method !== 'barcode');
+    const hijauCount = allAudits.filter(h => h.status === 'hijau').length;
+    const kuningCount = allAudits.filter(h => h.status === 'kuning').length;
+    const merahCount = allAudits.filter(h => h.status === 'merah').length;
+
+    let orders = [];
+    try {
+      orders = JSON.parse(localStorage.getItem('labelcek_service_orders') || '[]');
+    } catch { orders = []; }
+
+    panel.innerHTML = `
+      <div class="card p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <h3 class="text-base font-bold">Rekap Pembinaan UMKM (Inkubator / PLUT / Dinas)</h3>
+            <p class="text-xs text-secondary">Ringkasan kesiapan label produk binaan sebelum pengajuan SPP-IRT</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="companion-order-btn">
+            ${getIcon('shield-check', 15)} Ajukan Lisensi Pendamping
+          </button>
+        </div>
+
+        <div class="history-summary-grid">
+          <div class="history-stat-box">
+            <div class="history-stat-val" style="color: #176B45;">${hijauCount}</div>
+            <div class="history-stat-lbl">Siap P-IRT (Hijau)</div>
+          </div>
+          <div class="history-stat-box">
+            <div class="history-stat-val" style="color: #9A6700;">${kuningCount}</div>
+            <div class="history-stat-lbl">Perlu Minor (Kuning)</div>
+          </div>
+          <div class="history-stat-box">
+            <div class="history-stat-val" style="color: #B42318;">${merahCount}</div>
+            <div class="history-stat-lbl">Wajib Revisi (Merah)</div>
+          </div>
+        </div>
+
+        ${orders.length > 0 ? `
+          <div class="pt-2" style="border-top: 1px solid var(--border);">
+            <div class="text-xs font-bold text-secondary mb-2">Permintaan Layanan &amp; Review Ahli Tercatat (${orders.length})</div>
+            <div class="flex flex-col gap-2">
+              ${orders.slice(0, 5).map(o => `
+                <div class="p-2 rounded border text-xs flex items-center justify-between gap-2" style="border-color: var(--border); background: var(--surface-alt);">
+                  <div>
+                    <strong>${o.umkm}</strong> — ${o.product}
+                    <div class="text-muted">${o.packageLabel}</div>
+                  </div>
+                  <span class="badge badge-primary">${o.auditStatus || 'Baru'}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : `
+          <div class="text-xs text-secondary p-3 rounded" style="background: var(--surface-alt);">
+            Belum ada permintaan layanan tercatat. Klik <strong>Cek Label</strong> untuk mengaudit produk UMKM binaan atau ajukan lisensi pendamping di atas.
+          </div>
+        `}
+      </div>
+    `;
+
+    panel.querySelector('#companion-order-btn')?.addEventListener('click', () => {
+      openServiceOrderModal({ defaultPackage: 'companion-license' });
+    });
+  }
+
+  container.querySelectorAll('#history-mode-tabs .lc-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      container.querySelectorAll('#history-mode-tabs .lc-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      viewMode = tab.dataset.mode;
+      const personalPanel = container.querySelector('#personal-history-panel');
+      const companionPanel = container.querySelector('#companion-dashboard-panel');
+      if (viewMode === 'companion') {
+        personalPanel.style.display = 'none';
+        companionPanel.style.display = 'flex';
+        renderCompanionDashboard();
+      } else {
+        companionPanel.style.display = 'none';
+        personalPanel.style.display = 'flex';
       }
     });
   });
