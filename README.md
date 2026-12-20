@@ -6,7 +6,7 @@ Aplikasi web berbasis **Vanilla ES6 Modules + Vite**, **Tesseract.js (OCR client
 
 ---
 
-## 🏛️ Arsitektur Sistem & Database (Supabase PostgreSQL)
+## 🏛️ Arsitektur Sistem & Database (Supabase PostgreSQL )
 
 Sistem dirancang dengan arsitektur modular yang memisahkan layer data, layanan API relasional, dan komponen UI.
 
