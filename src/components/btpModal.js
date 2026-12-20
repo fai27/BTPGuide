@@ -99,7 +99,7 @@ export function openBtpDetailModal(btp, onNavigateFull = null) {
   const closeModal = () => {
     modalOverlay.classList.remove('modal-active');
     setTimeout(() => modalOverlay.remove(), 200);
-  };
+  }; 
 
   modalOverlay.querySelector('#btp-modal-close-btn').addEventListener('click', closeModal);
   modalOverlay.querySelector('#btp-modal-dismiss-btn').addEventListener('click', closeModal);
